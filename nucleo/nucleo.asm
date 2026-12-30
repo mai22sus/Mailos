@@ -1,0 +1,96 @@
+; ============================================================
+; MailOS Beta v0.1 compilação 0.1.2026
+; Núcleo híbrido (x86_64) - MailOS
+; Arquivo: nucleo/nucleo.asm
+; Ponto de entrada do núcleo. Inicializa subsistemas e carrega o terminal.
+; ============================================================
+
+BITS 64
+ORG 0x00100000
+
+%define ENDERECO_INFO_INICIALIZACAO 0x00009000
+%define ENDERECO_CARREGAMENTO_TERMINAL 0x00200000
+%define PILHA_NUCLEO_TOPO 0x0009F000
+
+inicio_nucleo:
+    cli
+    cld
+
+    ; Salvar ponteiro de informações de boot (RDI passado pelo carregador)
+    mov [endereco_info_boot], rdi
+
+    ; Configurar pilha do núcleo
+    mov rsp, PILHA_NUCLEO_TOPO
+    xor rbp, rbp
+
+    ; Inicializar subsistema de vídeo
+    call video_inicializar
+    mov rsi, mensagem_nucleo_iniciado
+    call video_escrever_texto
+
+    ; Inicializar GDT própria do núcleo
+    mov rsi, mensagem_iniciando_gdt
+    call video_escrever_texto
+    call gdt_inicializar
+
+    ; Inicializar memória
+    mov rsi, mensagem_iniciando_memoria
+    call video_escrever_texto
+    call memoria_inicializar
+
+    ; Inicializar interrupções (IDT + PIC)
+    mov rsi, mensagem_iniciando_interrupcoes
+    call video_escrever_texto
+    call interrupcoes_inicializar
+
+    ; Inicializar teclado
+    mov rsi, mensagem_iniciando_teclado
+    call video_escrever_texto
+    call teclado_inicializar
+
+    ; Inicializar chamadas de sistema
+    mov rsi, mensagem_iniciando_syscalls
+    call video_escrever_texto
+    call chamadas_sistema_inicializar
+
+    ; Carregar e iniciar terminal a partir da ISO9660
+    mov rsi, mensagem_carregando_terminal
+    call video_escrever_texto
+    call carregar_terminal_da_iso
+
+    ; Se retornar, algo deu errado
+    mov rsi, mensagem_terminal_finalizado
+    call video_escrever_texto
+
+.parar:
+    cli
+    hlt
+    jmp .parar
+
+; ------------------------------------------------------------
+; Dados globais do núcleo
+; ------------------------------------------------------------
+endereco_info_boot: dq 0
+
+mensagem_nucleo_iniciado:      db 'MailOS Nucleo: inicializando...', 10, 0
+mensagem_iniciando_gdt:        db 'MailOS Nucleo: configurando GDT...', 10, 0
+mensagem_iniciando_memoria:    db 'MailOS Nucleo: inicializando memoria...', 10, 0
+mensagem_iniciando_interrupcoes: db 'MailOS Nucleo: configurando interrupcoes...', 10, 0
+mensagem_iniciando_teclado:    db 'MailOS Nucleo: inicializando teclado...', 10, 0
+mensagem_iniciando_syscalls:   db 'MailOS Nucleo: configurando chamadas de sistema...', 10, 0
+mensagem_carregando_terminal:  db 'MailOS Nucleo: carregando terminal da ISO9660...', 10, 0
+mensagem_terminal_finalizado:  db 'MailOS Nucleo: terminal finalizado. Sistema parado.', 10, 0
+mensagem_erro_terminal:        db 'ERRO: TERMINAL nao encontrado na ISO.', 10, 0
+mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
+
+; ------------------------------------------------------------
+; Inclusões de módulos do núcleo
+; ------------------------------------------------------------
+%include "nucleo/video.asm"
+%include "nucleo/memoria.asm"
+%include "nucleo/gdt.asm"
+%include "nucleo/interrupcoes.asm"
+%include "nucleo/teclado.asm"
+%include "nucleo/chamadas_sistema.asm"
+%include "nucleo/disco_iso9660.asm"
+%include "nucleo/carregador_terminal.asm"

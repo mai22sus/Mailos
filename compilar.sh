@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+set -u
+
+# ============================================================
+# MailOS Beta v0.1 compilação 0.1.2026
+# Script de compilação automatizada
+# ============================================================
+
+RAIZ_PROJETO="$(cd "$(dirname "$0")" && pwd)"
+DIRETORIO_SAIDA="$RAIZ_PROJETO/iso"
+
+NOME_ISO="MailOS.iso"
+CAMINHO_ISO="$RAIZ_PROJETO/$NOME_ISO"
+
+mensagem() {
+    echo "[MailOS] $1"
+}
+
+erro() {
+    echo "[ERRO] $1" >&2
+}
+
+verificar_ferramenta() {
+    local ferramenta="$1"
+    if ! command -v "$ferramenta" >/dev/null 2>&1; then
+        erro "Ferramenta obrigatória não encontrada: $ferramenta"
+        erro "Instale a ferramenta e tente novamente."
+        exit 1
+    fi
+}
+
+limpar_pasta_iso() {
+    rm -rf "$DIRETORIO_SAIDA"
+    mkdir -p "$DIRETORIO_SAIDA"
+    mkdir -p "$DIRETORIO_SAIDA/inicializacao"
+    mkdir -p "$DIRETORIO_SAIDA/programas"
+}
+
+compilar_componente() {
+    local nome="$1"
+    local origem="$2"
+    local destino="$3"
+
+    mensagem "Compilando ${nome}..."
+    nasm -f bin "$origem" -o "$destino"
+    local codigo=$?
+    if [ $codigo -ne 0 ]; then
+        erro "Falha ao compilar ${nome}."
+        exit 1
+    fi
+
+    if [ ! -f "$destino" ]; then
+        erro "Arquivo binário não foi gerado: $destino"
+        exit 1
+    fi
+
+    mensagem "${nome} compilado com sucesso: $(basename "$destino")"
+}
+
+gerar_iso() {
+    mensagem "Organizando arquivos da ISO..."
+
+    if [ ! -f "$DIRETORIO_SAIDA/inicializacao/CARREGADOR" ] || [ ! -f "$DIRETORIO_SAIDA/NUCLEO" ] || [ ! -f "$DIRETORIO_SAIDA/programas/TERMINAL" ]; then
+        erro "Falha ao organizar arquivos para a ISO."
+        exit 1
+    fi
+
+    mensagem "Gerando imagem ISO inicializável (ISO9660 + El Torito)..."
+
+    if command -v xorriso >/dev/null 2>&1; then
+        xorriso -as mkisofs \
+            -R -J \
+            -iso-level 2 \
+            -V "MAILOS" \
+            -b inicializacao/CARREGADOR \
+            -no-emul-boot \
+            -boot-load-size 4 \
+            -boot-info-table \
+            -o "$CAMINHO_ISO" \
+            "$DIRETORIO_SAIDA"
+        local codigo=$?
+        if [ $codigo -ne 0 ]; then
+            erro "Falha ao gerar ISO com xorriso."
+            exit 1
+        fi
+    elif command -v genisoimage >/dev/null 2>&1; then
+        genisoimage \
+            -R -J \
+            -iso-level 2 \
+            -V "MAILOS" \
+            -b inicializacao/CARREGADOR \
+            -no-emul-boot \
+            -boot-load-size 4 \
+            -boot-info-table \
+            -o "$CAMINHO_ISO" \
+            "$DIRETORIO_SAIDA"
+        local codigo=$?
+        if [ $codigo -ne 0 ]; then
+            erro "Falha ao gerar ISO com genisoimage."
+            exit 1
+        fi
+    elif command -v mkisofs >/dev/null 2>&1; then
+        mkisofs \
+            -R -J \
+            -iso-level 2 \
+            -V "MAILOS" \
+            -b inicializacao/CARREGADOR \
+            -no-emul-boot \
+            -boot-load-size 4 \
+            -boot-info-table \
+            -o "$CAMINHO_ISO" \
+            "$DIRETORIO_SAIDA"
+        local codigo=$?
+        if [ $codigo -ne 0 ]; then
+            erro "Falha ao gerar ISO com mkisofs."
+            exit 1
+        fi
+    else
+        erro "Nenhuma ferramenta de geração de ISO encontrada (xorriso, genisoimage ou mkisofs)."
+        exit 1
+    fi
+
+    if [ ! -f "$CAMINHO_ISO" ]; then
+        erro "A ISO não foi gerada."
+        exit 1
+    fi
+}
+
+principal() {
+    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.1.2026..."
+    mensagem "Diretório do projeto: $RAIZ_PROJETO"
+
+    verificar_ferramenta nasm
+
+    limpar_pasta_iso
+
+    compilar_componente "carregador de inicialização" "$RAIZ_PROJETO/carregador/carregador.asm" "$DIRETORIO_SAIDA/inicializacao/CARREGADOR"
+    compilar_componente "núcleo híbrido" "$RAIZ_PROJETO/nucleo/nucleo.asm" "$DIRETORIO_SAIDA/NUCLEO"
+    compilar_componente "terminal" "$RAIZ_PROJETO/terminal/terminal.asm" "$DIRETORIO_SAIDA/programas/TERMINAL"
+
+    gerar_iso
+
+    mensagem "Compilação concluída com sucesso."
+    mensagem "ISO gerada em: $CAMINHO_ISO"
+}
+
+principal "$@"

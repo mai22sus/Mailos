@@ -1,0 +1,23 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compilar e executar MailOS no QEMU",
+      "type": "shell",
+      "command": "bash ./compilar.sh && qemu-system-x86_64 -cdrom ./MailOS.iso -m 64M -name \"MailOS Beta v0.1\"",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

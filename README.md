@@ -1,0 +1,27 @@
+# MailOS
+
+**MailOS** é um projeto de sistema operacional próprio, feito do zero.
+
+## Versão
+
+**MailOS Beta v0.1 (compilação 0.1.2026)**
+
+## Sobre o projeto
+
+O MailOS é um projeto em desenvolvimento com foco em aprender, experimentar e construir um sistema operacional simples e original.
+
+Nesta primeira versão, o sistema já inicia e mostra um terminal básico na tela, onde o usuário pode digitar mensagens.
+
+## O que já existe nesta versão
+
+- Inicialização do sistema
+- Tela de início do MailOS
+- Terminal simples para digitação
+
+## Objetivo
+
+Criar, passo a passo, um sistema operacional próprio, evoluindo aos poucos a cada versão.
+
+## Status
+
+Projeto em fase inicial (beta).
