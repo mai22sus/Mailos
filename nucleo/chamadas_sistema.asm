@@ -33,6 +33,7 @@ SYS_DESATIVAR_GRAFICO  equ 11
 SYS_MOUSE_INICIALIZAR  equ 12
 SYS_MOUSE_OBTER_ESTADO equ 13
 SYS_MOUSE_FINALIZAR    equ 14
+SYS_CARREGAR_ARQUIVO   equ 15
 
 chamadas_sistema_inicializar:
     ret
@@ -92,6 +93,8 @@ isr_syscall_80:
     je .sys_mouse_obter_estado
     cmp rax, SYS_MOUSE_FINALIZAR
     je .sys_mouse_finalizar
+    cmp rax, SYS_CARREGAR_ARQUIVO
+    je .sys_carregar_arquivo
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -212,6 +215,12 @@ isr_syscall_80:
 .sys_sair_programa:
     mov rsp, 0x0009F000
     jmp retornar_para_terminal
+
+.sys_carregar_arquivo:
+    ; RBX = ptr struct: [dir_ptr:8][dir_len:4][pad:4][file_ptr:8][file_len:4][pad:4][dest:8][max_size:4][pad:4]
+    mov rdi, rbx
+    call iso_carregar_arquivo_por_struct
+    jmp .retorno
 
 .sys_sair:
     mov rsi, mensagem_terminal_finalizado

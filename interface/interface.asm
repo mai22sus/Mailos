@@ -22,6 +22,8 @@ SYS_OBTER_FB_INFO      equ 9
 SYS_ATIVAR_GRAFICO     equ 10
 SYS_DESATIVAR_GRAFICO  equ 11
 
+SYS_CARREGAR_ARQUIVO   equ 15
+
 inicio_interface:
     ; Obter informações do framebuffer
     call desenho_carregar_fb_info
@@ -31,6 +33,19 @@ inicio_interface:
     ; Ativar modo gráfico
     mov rax, SYS_ATIVAR_GRAFICO
     int 0x80
+
+    ; Fundo preto inicial
+    mov edi, 0x00000000
+    call desenho_preencher_tela
+
+    ; Carregar e exibir logo.jpg (imagens/logo.jpg) por 3 segundos
+    call jpg_carregar_e_mostrar_logo
+    ; Mesmo em erro, segue para a interface
+    call jpg_delay_3s
+
+    ; Pintar a tela com a cor da interface
+    mov edi, COR_FUNDO_INTERFACE
+    call desenho_preencher_tela
 
     ; Pintar a tela com a cor da interface
     mov edi, COR_FUNDO_INTERFACE
@@ -92,3 +107,8 @@ inicio_interface:
 %include "interface/teclado.asm"
 %include "interface/mouse.asm"
 %include "interface/cursor.asm"
+%include "interface/jpg_decodificar.asm"
+%include "interface/jpg_leitor.asm"
+%include "interface/jpg_huffman.asm"
+%include "interface/jpg_idct.asm"
+%include "interface/jpg_cor.asm"

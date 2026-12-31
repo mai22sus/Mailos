@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.1 compilação 0.3.2026
+; MailOS Beta v0.1 compilação 0.4.2026
 ; Núcleo híbrido (x86_64) - MailOS
 ; Arquivo: nucleo/nucleo.asm
 ; Ponto de entrada do núcleo. Inicializa subsistemas e carrega o terminal.

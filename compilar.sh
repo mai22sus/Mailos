@@ -2,7 +2,7 @@
 set -u
 
 # ============================================================
-# MailOS Beta v0.1 compilação 0.3.2026
+# MailOS Beta v0.1 compilação 0.4.2026
 # Script de compilação automatizada
 # ============================================================
 
@@ -35,6 +35,7 @@ limpar_pasta_iso() {
     mkdir -p "$DIRETORIO_SAIDA/inicializacao"
     mkdir -p "$DIRETORIO_SAIDA/programas"
     mkdir -p "$DIRETORIO_SAIDA/interface"
+    mkdir -p "$DIRETORIO_SAIDA/imagens"
 }
 
 compilar_componente() {
@@ -128,7 +129,7 @@ gerar_iso() {
 }
 
 principal() {
-    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.3.2026..."
+    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.4.2026..."
     mensagem "Diretório do projeto: $RAIZ_PROJETO"
 
     verificar_ferramenta nasm
@@ -139,6 +140,14 @@ principal() {
     compilar_componente "núcleo híbrido" "$RAIZ_PROJETO/nucleo/nucleo.asm" "$DIRETORIO_SAIDA/NUCLEO"
     compilar_componente "terminal" "$RAIZ_PROJETO/terminal/terminal.asm" "$DIRETORIO_SAIDA/programas/TERMINAL"
     compilar_componente "interface gráfica" "$RAIZ_PROJETO/interface/interface.asm" "$DIRETORIO_SAIDA/interface/INTERFACE"
+
+    if [ -f "$RAIZ_PROJETO/logo.jpg" ]; then
+        cp "$RAIZ_PROJETO/logo.jpg" "$DIRETORIO_SAIDA/imagens/logo.jpg"
+        mensagem "Imagem copiada: imagens/logo.jpg"
+    else
+        erro "Arquivo logo.jpg não encontrado na raiz do projeto."
+        exit 1
+    fi
 
     gerar_iso
 

@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.1 compilação 0.3.2026
+; MailOS Beta v0.1 compilação 0.4.2026
 ; Carregador de inicialização (BIOS tradicional / Legacy BIOS)
 ; Arquivo: carregador/carregador.asm
 ; Responsabilidade: inicializar CPU, carregar NUCLEO.BIN da ISO9660

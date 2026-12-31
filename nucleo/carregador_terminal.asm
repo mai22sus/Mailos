@@ -515,3 +515,153 @@ retornar_para_terminal:
     push qword SELETOR_CODIGO_USUARIO
     push qword ENDERECO_CARREGAMENTO_TERMINAL
     iretq
+
+; ------------------------------------------------------------
+; iso_carregar_arquivo_por_struct
+; Entrada: RDI = ponteiro para struct
+;   +0  dq dir_ptr
+;   +8  dd dir_len
+;   +12 dd (pad)
+;   +16 dq file_ptr
+;   +24 dd file_len
+;   +28 dd (pad)
+;   +32 dq dest
+;   +40 dd max_size
+;   +44 dd (pad)
+; Saída: RAX = bytes carregados (0 = erro)
+; ------------------------------------------------------------
+iso_tmp_dir_ptr:    dq 0
+iso_tmp_dir_len:    dq 0
+iso_tmp_file_ptr:   dq 0
+iso_tmp_file_len:   dq 0
+iso_tmp_dest:       dq 0
+iso_tmp_max:        dq 0
+iso_tmp_lba:        dd 0
+iso_tmp_tam:        dd 0
+
+iso_carregar_arquivo_por_struct:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+
+    mov rax, [rdi + 0]
+    mov [iso_tmp_dir_ptr], rax
+    mov eax, [rdi + 8]
+    mov [iso_tmp_dir_len], rax
+    mov rax, [rdi + 16]
+    mov [iso_tmp_file_ptr], rax
+    mov eax, [rdi + 24]
+    mov [iso_tmp_file_len], rax
+    mov rax, [rdi + 32]
+    mov [iso_tmp_dest], rax
+    mov eax, [rdi + 40]
+    mov [iso_tmp_max], rax
+
+    ; Ler diretório raiz
+    mov eax, [lba_raiz_kernel]
+    mov ecx, [tamanho_raiz_kernel]
+    add ecx, 2047
+    shr ecx, 11
+    cmp ecx, 0
+    jne .sok
+    mov ecx, 1
+.sok:
+    cmp ecx, 16
+    jbe .slim
+    mov ecx, 16
+.slim:
+    mov rdi, ENDERECO_BUFFER_DISCO
+.ler_raiz:
+    cmp ecx, 0
+    je .raiz_ok
+    call atapi_ler_setor_2048
+    jc .erro
+    add eax, 1
+    add rdi, TAMANHO_SETOR_ISO
+    dec ecx
+    jmp .ler_raiz
+.raiz_ok:
+    ; procurar diretorio
+    mov rsi, ENDERECO_BUFFER_DISCO
+    mov ecx, [tamanho_raiz_kernel]
+    mov rax, [iso_tmp_dir_ptr]
+    mov [nome_alvo_ptr], rax
+    mov rax, [iso_tmp_dir_len]
+    mov [nome_alvo_tamanho], rax
+    call iso_procurar_entrada
+    jc .erro
+    mov [iso_tmp_lba], eax
+    mov [iso_tmp_tam], ebx
+
+    ; ler diretorio alvo
+    mov eax, [iso_tmp_lba]
+    mov ecx, [iso_tmp_tam]
+    add ecx, 2047
+    shr ecx, 11
+    cmp ecx, 0
+    jne .sok2
+    mov ecx, 1
+.sok2:
+    cmp ecx, 16
+    jbe .slim2
+    mov ecx, 16
+.slim2:
+    mov rdi, ENDERECO_BUFFER_DISCO
+.ler_dir:
+    cmp ecx, 0
+    je .dir_ok
+    call atapi_ler_setor_2048
+    jc .erro
+    add eax, 1
+    add rdi, TAMANHO_SETOR_ISO
+    dec ecx
+    jmp .ler_dir
+.dir_ok:
+    ; procurar arquivo
+    mov rsi, ENDERECO_BUFFER_DISCO
+    mov ecx, [iso_tmp_tam]
+    mov rax, [iso_tmp_file_ptr]
+    mov [nome_alvo_ptr], rax
+    mov rax, [iso_tmp_file_len]
+    mov [nome_alvo_tamanho], rax
+    call iso_procurar_entrada
+    jc .erro
+    mov [iso_tmp_lba], eax
+    mov [iso_tmp_tam], ebx
+
+    ; validar tamanho
+    mov eax, [iso_tmp_tam]
+    cmp rax, [iso_tmp_max]
+    jbe .tam_ok
+    mov rax, [iso_tmp_max]
+    mov [iso_tmp_tam], eax
+.tam_ok:
+    ; carregar
+    mov eax, [iso_tmp_lba]
+    mov ebx, [iso_tmp_tam]
+    mov rdi, [iso_tmp_dest]
+    call iso_carregar_arquivo
+
+    mov eax, [iso_tmp_tam]
+    ; eax já zera a parte alta de rax
+    jmp .fim
+
+.erro:
+    xor rax, rax
+.fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
