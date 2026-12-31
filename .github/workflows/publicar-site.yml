@@ -28,12 +28,7 @@ jobs:
         run: |
           mkdir -p _site_publico
           cp -r site _site_publico/site
-          if [ -d wiki ]; then
-            cp -r wiki _site_publico/wiki
-          fi
-          if [ -f MailOS.iso ]; then
-            cp MailOS.iso _site_publico/MailOS.iso
-          fi
+          cp MailOS.iso _site_publico/MailOS.iso
           if [ -f README.md ]; then
             cp README.md _site_publico/README.md
           fi

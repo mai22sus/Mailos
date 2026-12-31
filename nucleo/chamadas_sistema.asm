@@ -30,6 +30,9 @@ SYS_SAIR_PROGRAMA      equ 8
 SYS_OBTER_FB_INFO      equ 9
 SYS_ATIVAR_GRAFICO     equ 10
 SYS_DESATIVAR_GRAFICO  equ 11
+SYS_MOUSE_INICIALIZAR  equ 12
+SYS_MOUSE_OBTER_ESTADO equ 13
+SYS_MOUSE_FINALIZAR    equ 14
 
 chamadas_sistema_inicializar:
     ret
@@ -83,6 +86,12 @@ isr_syscall_80:
     je .sys_ativar_grafico
     cmp rax, SYS_DESATIVAR_GRAFICO
     je .sys_desativar_grafico
+    cmp rax, SYS_MOUSE_INICIALIZAR
+    je .sys_mouse_inicializar
+    cmp rax, SYS_MOUSE_OBTER_ESTADO
+    je .sys_mouse_obter_estado
+    cmp rax, SYS_MOUSE_FINALIZAR
+    je .sys_mouse_finalizar
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -122,6 +131,22 @@ isr_syscall_80:
 .sys_desativar_grafico:
     call grafico_desativar_framebuffer
     call video_inicializar
+    xor rax, rax
+    jmp .retorno
+
+.sys_mouse_inicializar:
+    ; RBX = largura, RCX = altura
+    call mouse_driver_inicializar
+    jmp .retorno
+
+.sys_mouse_obter_estado:
+    ; RBX = ponteiro struct
+    call mouse_obter_estado
+    xor rax, rax
+    jmp .retorno
+
+.sys_mouse_finalizar:
+    call mouse_driver_finalizar
     xor rax, rax
     jmp .retorno
 
@@ -170,12 +195,12 @@ isr_syscall_80:
     mov [0x00003010], rax
     mov rax, cr3
     mov cr3, rax
-    ; iretq para interface
+    ; iretq para interface (IOPL=3 para permitir acesso a portas PS/2 no modo usuário)
     push qword SELETOR_DADOS_USUARIO
     push qword PILHA_USUARIO_TOPO
     pushfq
     pop rbx
-    or rbx, 0x200
+    or rbx, 0x3200          ; IF=1 + IOPL=3
     push rbx
     push qword SELETOR_CODIGO_USUARIO
     push qword ENDERECO_CARREGAMENTO_INTERFACE

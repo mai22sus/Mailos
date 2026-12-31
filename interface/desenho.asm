@@ -128,3 +128,112 @@ desenho_preencher_tela:
     pop rbx
     pop rax
     ret
+
+; ------------------------------------------------------------
+; desenho_colocar_pixel
+; Entrada: EAX=x, EBX=y, EDI=cor 0x00RRGGBB
+; ------------------------------------------------------------
+desenho_colocar_pixel:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+
+    cmp eax, [fb_info + 12]
+    jae .fim
+    cmp ebx, [fb_info + 16]
+    jae .fim
+
+    mov r8d, eax
+    mov eax, edi
+    call desenho_converter_cor
+
+    mov ecx, ebx
+    mov edx, [fb_info + 8]
+    imul rcx, rdx
+    movzx edx, byte [fb_info + 20]
+    cmp dl, 24
+    je .b24
+    ; 32bpp
+    shl r8, 2
+    add rcx, r8
+    mov rdi, [fb_info + 0]
+    add rdi, rcx
+    mov [rdi], eax
+    jmp .fim
+.b24:
+    lea rcx, [rcx + r8*2]
+    add rcx, r8
+    mov rdi, [fb_info + 0]
+    add rdi, rcx
+    mov [rdi], al
+    shr eax, 8
+    mov [rdi+1], al
+    shr eax, 8
+    mov [rdi+2], al
+
+.fim:
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; desenho_ler_pixel
+; Entrada: EAX=x, EBX=y
+; Saída: EAX=cor 0x00RRGGBB
+; ------------------------------------------------------------
+desenho_ler_pixel:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+
+    cmp eax, [fb_info + 12]
+    jae .fora
+    cmp ebx, [fb_info + 16]
+    jae .fora
+
+    mov r8d, eax
+    mov ecx, ebx
+    mov edx, [fb_info + 8]
+    imul rcx, rdx
+    movzx edx, byte [fb_info + 20]
+    mov rsi, [fb_info + 0]
+    cmp dl, 24
+    je .b24
+    shl r8, 2
+    add rcx, r8
+    mov eax, [rsi + rcx]
+    and eax, 0x00FFFFFF
+    jmp .fim
+.b24:
+    lea rcx, [rcx + r8*2]
+    add rcx, r8
+    movzx eax, byte [rsi + rcx]
+    movzx edx, byte [rsi + rcx + 1]
+    shl edx, 8
+    or eax, edx
+    movzx edx, byte [rsi + rcx + 2]
+    shl edx, 16
+    or eax, edx
+    jmp .fim
+.fora:
+    xor eax, eax
+.fim:
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret

@@ -2,7 +2,7 @@
 set -u
 
 # ============================================================
-# MailOS Beta v0.1 compilação 0.2.2026
+# MailOS Beta v0.1 compilação 0.3.2026
 # Script de compilação automatizada
 # ============================================================
 
@@ -128,7 +128,7 @@ gerar_iso() {
 }
 
 principal() {
-    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.2.2026..."
+    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.3.2026..."
     mensagem "Diretório do projeto: $RAIZ_PROJETO"
 
     verificar_ferramenta nasm

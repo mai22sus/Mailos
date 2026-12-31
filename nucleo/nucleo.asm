@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.1 compilação 0.2.2026
+; MailOS Beta v0.1 compilação 0.3.2026
 ; Núcleo híbrido (x86_64) - MailOS
 ; Arquivo: nucleo/nucleo.asm
 ; Ponto de entrada do núcleo. Inicializa subsistemas e carrega o terminal.
@@ -49,6 +49,9 @@ inicio_nucleo:
     call video_escrever_texto
     call teclado_inicializar
 
+    ; Inicializar buffer do mouse (bytes crus via IRQ12)
+    call mouse_kernel_inicializar
+
     ; Inicializar chamadas de sistema
     mov rsi, mensagem_iniciando_syscalls
     call video_escrever_texto
@@ -92,6 +95,7 @@ mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
 %include "nucleo/gdt.asm"
 %include "nucleo/interrupcoes.asm"
 %include "nucleo/teclado.asm"
+%include "nucleo/mouse.asm"
 %include "nucleo/chamadas_sistema.asm"
 %include "nucleo/disco_iso9660.asm"
 %include "nucleo/carregador_terminal.asm"
