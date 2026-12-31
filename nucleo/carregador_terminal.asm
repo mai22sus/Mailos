@@ -469,6 +469,12 @@ executar_interface:
     push rsi
     push rdi
 
+    ; garantir que 0x00400000 está mapeado antes de carregar
+    mov rax, 0x00400087
+    mov [0x00003010], rax
+    mov rax, cr3
+    mov cr3, rax
+
     call carregar_interface_da_iso
     jc .erro
 
@@ -784,4 +790,112 @@ iso_carregar_arquivo_por_struct:
     pop rdx
     pop rcx
     pop rbx
+    ret
+
+; ------------------------------------------------------------
+; carregar_interface_do_disco
+; Fallback: carrega INTERFACE de setores fixos no disco para 0x00400000
+; Saída: CF=0 ok
+; ------------------------------------------------------------
+carregar_interface_do_disco:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+
+    call ata_inicializar
+    cmp byte [ata_presente], 1
+    jne .erro
+
+    mov eax, 320                ; LBA inicial da interface no disco
+    mov ecx, 512                ; setores (256KB)
+    mov rdi, ENDERECO_CARREGAMENTO_INTERFACE
+.ler_setor:
+    cmp ecx, 0
+    je .ok
+    push rax
+    push rcx
+    push rdi
+    call ata_ler_setor
+    jc .erro_pop
+    pop rdi
+    pop rcx
+    pop rax
+    add rdi, 512
+    inc eax
+    dec ecx
+    jmp .ler_setor
+.erro_pop:
+    pop rdi
+    pop rcx
+    pop rax
+    jmp .erro
+.ok:
+    clc
+    jmp .fim
+.erro:
+    stc
+.fim:
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; carregar_instalador_do_disco
+; Fallback: carrega INSTALADOR de setores fixos no disco para 0x00400000
+; Saída: CF=0 ok
+; ------------------------------------------------------------
+carregar_instalador_do_disco:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+
+    call ata_inicializar
+    cmp byte [ata_presente], 1
+    jne .erro
+
+    mov eax, 224                ; LBA inicial do instalador no disco
+    mov ecx, 128                ; setores (64KB)
+    mov rdi, ENDERECO_CARREGAMENTO_INTERFACE
+.ler_setor:
+    cmp ecx, 0
+    je .ok
+    push rax
+    push rcx
+    push rdi
+    call ata_ler_setor
+    jc .erro_pop
+    pop rdi
+    pop rcx
+    pop rax
+    add rdi, 512
+    inc eax
+    dec ecx
+    jmp .ler_setor
+.erro_pop:
+    pop rdi
+    pop rcx
+    pop rax
+    jmp .erro
+.ok:
+    clc
+    jmp .fim
+.erro:
+    stc
+.fim:
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
     ret

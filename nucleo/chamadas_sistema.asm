@@ -52,6 +52,8 @@ SYS_POSICIONAR_CURSOR  equ 30
 SYS_DISCO_INFO         equ 31
 SYS_INSTALAR_BOOT_DISCO equ 32
 SYS_INSTALAR_SISTEMA_DISCO equ 33
+SYS_DESLIGAR            equ 34
+SYS_REINICIAR           equ 35
 
 chamadas_sistema_inicializar:
     ret
@@ -149,6 +151,10 @@ isr_syscall_80:
     je .sys_instalar_boot_disco
     cmp rax, SYS_INSTALAR_SISTEMA_DISCO
     je .sys_instalar_sistema_disco
+    cmp rax, SYS_DESLIGAR
+    je .sys_desligar
+    cmp rax, SYS_REINICIAR
+    je .sys_reiniciar
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -239,8 +245,26 @@ isr_syscall_80:
     jmp .retorno
 
 .sys_executar_interface:
+    ; garantir que 0x00400000 está mapeado antes de carregar
+    mov rax, 0x00400087
+    mov [0x00003010], rax
+    mov rax, cr3
+    mov cr3, rax
+    ; no boot por disco, priorizar disco
+    mov rax, [endereco_info_boot]
+    cmp dword [rax + 44], 0xB007D15C
+    je .exec_iface_disco_primeiro
+    call carregar_interface_da_iso
+    jnc .exec_iface_ok
+    call carregar_interface_do_disco
+    jc .exec_erro
+    jmp .exec_iface_ok
+.exec_iface_disco_primeiro:
+    call carregar_interface_do_disco
+    jnc .exec_iface_ok
     call carregar_interface_da_iso
     jc .exec_erro
+.exec_iface_ok:
     ; resetar pilha do kernel e saltar para interface
     mov rsp, 0x0009F000
     ; mapear user
@@ -267,8 +291,25 @@ isr_syscall_80:
     jmp .retorno
 
 .sys_executar_instalador:
+    ; garantir que 0x00400000 está mapeado antes de carregar
+    mov rax, 0x00400087
+    mov [0x00003010], rax
+    mov rax, cr3
+    mov cr3, rax
+    mov rax, [endereco_info_boot]
+    cmp dword [rax + 44], 0xB007D15C
+    je .exec_inst_disco_primeiro
+    call carregar_instalador_da_iso
+    jnc .exec_inst_ok
+    call carregar_instalador_do_disco
+    jc .exec_erro
+    jmp .exec_inst_ok
+.exec_inst_disco_primeiro:
+    call carregar_instalador_do_disco
+    jnc .exec_inst_ok
     call carregar_instalador_da_iso
     jc .exec_erro
+.exec_inst_ok:
     mov rsp, 0x0009F000
     ; mapear user
     or qword [0x00001000], 0x00000004
@@ -338,6 +379,62 @@ isr_syscall_80:
 
 .sys_carregar_arquivo:
     ; RBX = ptr struct: [dir_ptr:8][dir_len:4][pad:4][file_ptr:8][file_len:4][pad:4][dest:8][max_size:4][pad:4]
+    ; No boot por disco, ISO pode não estar inicializada: tenta fallback por setores (logo)
+    mov rax, [endereco_info_boot]
+    cmp dword [rax + 44], 0xB007D15C
+    jne .carregar_arquivo_iso
+    cmp dword [lba_raiz_kernel], 0
+    jne .carregar_arquivo_iso
+    ; fallback: carregar logo.jpg do disco (LBA 896)
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    call ata_inicializar
+    cmp byte [ata_presente], 1
+    jne .logo_erro
+    mov rdi, rbx
+    mov r8, [rdi + 32]      ; dest
+    mov r9d, 332            ; setores (~170KB)
+    mov eax, 896            ; LBA logo
+.logo_loop:
+    cmp r9d, 0
+    je .logo_ok
+    mov rdi, r8
+    push rax
+    call ata_ler_setor
+    jc .logo_erro_pop
+    pop rax
+    add r8, 512
+    inc eax
+    dec r9d
+    jmp .logo_loop
+.logo_erro_pop:
+    pop rax
+.logo_erro:
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    xor rax, rax
+    jmp .retorno
+.logo_ok:
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    mov rax, 168978
+    jmp .retorno
+.carregar_arquivo_iso:
     mov rdi, rbx
     call iso_carregar_arquivo_por_struct
     jmp .retorno
@@ -476,6 +573,41 @@ isr_syscall_80:
     call ultrasa_iso_ler_arquivo
     jmp .retorno
 
+.sys_desligar:
+    cli
+    ; Tenta desligamento via ACPI/PM (compatível com QEMU/Bochs)
+    mov dx, 0x604
+    mov ax, 0x2000
+    out dx, ax
+    mov dx, 0xB004
+    mov ax, 0x2000
+    out dx, ax
+    mov dx, 0x4004
+    mov ax, 0x3400
+    out dx, ax
+.halt_desligar:
+    hlt
+    jmp .halt_desligar
+
+.sys_reiniciar:
+    cli
+    ; Reinício via controlador de teclado 8042
+    mov ecx, 0x10000
+.wait_kbd_reboot:
+    in al, 0x64
+    test al, 2
+    jz .kbd_reboot_ok
+    loop .wait_kbd_reboot
+.kbd_reboot_ok:
+    mov al, 0xFE
+    out 0x64, al
+    ; Fallback: triple fault
+    lidt [rel idt_nula_desligar]
+    int 0x03
+.halt_reiniciar:
+    hlt
+    jmp .halt_reiniciar
+
 .usa_erro:
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -506,3 +638,7 @@ isr_syscall_80:
     pop rcx
     pop rbx
     iretq
+
+idt_nula_desligar:
+    dw 0
+    dq 0

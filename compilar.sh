@@ -2,7 +2,7 @@
 set -u
 
 # ============================================================
-# MailOS Beta v0.2 compilação 0.7.2026
+# MailOS Beta v0.2 compilação 0.8.2026
 # Script de compilação automatizada
 # ============================================================
 
@@ -129,16 +129,16 @@ gerar_iso() {
 }
 
 principal() {
-    mensagem "Iniciando compilação do MailOS Beta v0.2 compilação 0.7.2026..."
+    mensagem "Iniciando compilação do MailOS Beta v0.2 compilação 0.8.2026..."
     mensagem "Diretório do projeto: $RAIZ_PROJETO"
 
     verificar_ferramenta nasm
 
     limpar_pasta_iso
 
-    compilar_componente "carregador de inicialização" "$RAIZ_PROJETO/carregador/carregador.asm" "$DIRETORIO_SAIDA/inicializacao/CARREGADOR"
-    compilar_componente "mbr de disco" "$RAIZ_PROJETO/boot/mbr_disco.asm" "$DIRETORIO_SAIDA/inicializacao/MBRDISCO"
-    compilar_componente "stage2 de disco" "$RAIZ_PROJETO/boot/stage2_disco.asm" "$DIRETORIO_SAIDA/inicializacao/STAGE2"
+    compilar_componente "carregador de inicialização (ISO)" "$RAIZ_PROJETO/carregador/carregador.asm" "$DIRETORIO_SAIDA/inicializacao/CARREGADOR"
+    compilar_componente "MBR de disco" "$RAIZ_PROJETO/carregador/mbr_disco.asm" "$DIRETORIO_SAIDA/inicializacao/MBRDISCO"
+    compilar_componente "stage2 de disco" "$RAIZ_PROJETO/carregador/stage2_disco.asm" "$DIRETORIO_SAIDA/inicializacao/STAGE2"
     compilar_componente "núcleo híbrido" "$RAIZ_PROJETO/nucleo/nucleo.asm" "$DIRETORIO_SAIDA/NUCLEO"
     compilar_componente "terminal" "$RAIZ_PROJETO/terminal/terminal.asm" "$DIRETORIO_SAIDA/programas/TERMINAL"
     compilar_componente "interface gráfica" "$RAIZ_PROJETO/interface/interface.asm" "$DIRETORIO_SAIDA/interface/INTERFACE"

@@ -23,6 +23,7 @@ J_OFF_RES3       equ 44
 
 ; Tipos
 JANELA_TIPO_SAIDA equ 1
+JANELA_TIPO_DESLIGAR equ 2
 
 ; Cores
 JANELA_COR_FUNDO      equ 0x00C0C0C0
@@ -59,6 +60,7 @@ janela_outline_right:  times JANELA_OUTLINE_MAX_H dd 0
 
 ; Strings
 janela_titulo_saida: db 'Sair do MailOS Beta', 0
+janela_titulo_desligar: db 'Desligar o MailOS Beta', 0
 janela_msg_saida1:   db 'Deseja realmente sair do MailOS Beta?', 0
 janela_msg_saida2:   db '', 0
 janela_btn_sim:      db 'Sim', 0
@@ -794,7 +796,13 @@ janela_desenhar:
     call barra_tarefas_preencher_retangulo
 
     ; título
+    cmp r13d, JANELA_TIPO_DESLIGAR
+    jne .titulo_saida
+    lea rsi, [rel janela_titulo_desligar]
+    jmp .titulo_ok
+.titulo_saida:
     lea rsi, [rel janela_titulo_saida]
+.titulo_ok:
     mov edi, r8d
     add edi, 6
     mov eax, r9d
@@ -855,9 +863,15 @@ janela_desenhar:
     call janela_ptr
     mov eax, [rsi + J_OFF_TIPO]
     cmp eax, JANELA_TIPO_SAIDA
-    jne .fim
+    jne .conteudo_desligar
     mov eax, r12d
     call app_saida_desenhar_conteudo
+    jmp .fim
+.conteudo_desligar:
+    cmp eax, JANELA_TIPO_DESLIGAR
+    jne .fim
+    mov eax, r12d
+    call app_desligar_desenhar_conteudo
 
 .fim:
     pop r15

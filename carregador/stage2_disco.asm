@@ -52,6 +52,9 @@ inicio:
     mov ax, [fonte_off]
     mov [ENDERECO_INFO_INICIALIZACAO + 40], ax
 
+    ; configurar framebuffer VBE (info para interface gráfica)
+    call configurar_framebuffer_vbe
+
     ; habilitar A20 antes de qualquer coisa
     call habilitar_a20
 
@@ -174,6 +177,151 @@ gdt_ptr:
     dw gdt_fim - gdt_inicio - 1
     dd gdt_inicio
 
+ ; ------------------------------------------------------------
+; configurar_framebuffer_vbe
+; ------------------------------------------------------------
+configurar_framebuffer_vbe:
+    pushad
+    push ds
+    push es
+
+    ; Obter ponteiro da fonte VGA 8x16 e salvar no boot info
+    push ds
+    push es
+    push bp
+    mov ax, 0x1130
+    mov bh, 0x06
+    int 0x10
+    mov ax, es
+    mov dx, bp
+    pop bp
+    pop es
+    pop ds
+    push ax
+    push dx
+    push cx
+    xor ax, ax
+    mov es, ax
+    mov di, ENDERECO_INFO_INICIALIZACAO
+    pop cx
+    pop dx
+    pop ax
+    mov [es:di + 38], ax
+    mov [es:di + 40], dx
+    mov word [es:di + 42], 16
+
+    push cs
+    pop ds
+
+    mov si, vbe_modos_tentativa
+.tentar_modo:
+    mov cx, [cs:si]
+    cmp cx, 0xFFFF
+    je .falha
+    mov [cs:vbe_modo_escolhido], cx
+    call vbe_tentar_modo
+    jnc .sucesso
+    add si, 2
+    jmp .tentar_modo
+
+.sucesso:
+    pop es
+    pop ds
+    popad
+    ret
+
+.falha:
+    pop es
+    pop ds
+    popad
+    ret
+
+vbe_tentar_modo:
+    pushad
+    push es
+    push ds
+
+    push cs
+    pop ds
+    xor ax, ax
+    mov es, ax
+    mov di, 0x7600
+    mov ax, 0x4F01
+    int 0x10
+    cmp ax, 0x004F
+    jne .nao
+
+    mov ax, [es:di + 0]
+    test ax, 0x0080
+    jz .nao
+    mov al, [es:di + 27]
+    cmp al, 6
+    jne .nao
+    mov al, [es:di + 25]
+    cmp al, 32
+    je .bpp_ok
+    cmp al, 24
+    je .bpp_ok
+    jmp .nao
+.bpp_ok:
+    mov ax, [es:di + 18]
+    cmp ax, 640
+    jb .nao
+    mov ax, [es:di + 20]
+    cmp ax, 480
+    jb .nao
+
+    mov ax, 0
+    mov ds, ax
+    mov si, ENDERECO_INFO_INICIALIZACAO
+
+    mov word [ds:si + 10], 1
+    mov eax, [es:di + 40]
+    mov [ds:si + 12], eax
+    movzx eax, word [es:di + 16]
+    mov [ds:si + 16], eax
+    movzx eax, word [es:di + 18]
+    mov [ds:si + 20], eax
+    movzx eax, word [es:di + 20]
+    mov [ds:si + 24], eax
+    mov al, [es:di + 25]
+    mov [ds:si + 28], al
+    mov byte [ds:si + 29], 1
+    mov al, [es:di + 32]
+    mov [ds:si + 30], al
+    mov al, [es:di + 31]
+    mov [ds:si + 31], al
+    mov al, [es:di + 34]
+    mov [ds:si + 32], al
+    mov al, [es:di + 33]
+    mov [ds:si + 33], al
+    mov al, [es:di + 36]
+    mov [ds:si + 34], al
+    mov al, [es:di + 35]
+    mov [ds:si + 35], al
+    movzx eax, word [es:di + 16]
+    movzx edx, word [es:di + 20]
+    mul edx
+    mov [ds:si + 36], eax
+
+    pop ds
+    pop es
+    popad
+    clc
+    ret
+
+.nao:
+    pop ds
+    pop es
+    popad
+    stc
+    ret
+
+vbe_modos_tentativa:
+    dw 0x0115, 0x0118, 0x0112, 0xFFFF
+vbe_modo_escolhido:
+    dw 0
+
 BITS 32
 modo_protegido_32:
     mov ax, 0x10
@@ -213,6 +361,58 @@ modo_protegido_32:
     mov dword [0x00003000], 0x00000083
     mov dword [0x00003008], 0x00200083
 
+    ; Mapear framebuffer (identity map) se disponível
+    mov eax, [ENDERECO_INFO_INICIALIZACAO + 12] ; fb_endereco
+    cmp eax, 0
+    je .sem_fb_map
+    movzx ebx, word [ENDERECO_INFO_INICIALIZACAO + 10]
+    test bx, 1
+    jz .sem_fb_map
+
+    mov [fb_map_endereco], eax
+    mov ecx, eax
+    and ecx, 0xFFE00000
+    mov [fb_map_base], ecx
+    mov edx, [ENDERECO_INFO_INICIALIZACAO + 36] ; fb_tamanho_bytes
+    mov esi, eax
+    sub esi, ecx
+    add edx, esi
+    add edx, 0x1FFFFF
+    shr edx, 21
+    cmp edx, 0
+    jne .fb_paginas_ok
+    mov edx, 1
+.fb_paginas_ok:
+    cmp edx, 32
+    jbe .fb_paginas_limite
+    mov edx, 32
+.fb_paginas_limite:
+    mov [fb_map_paginas], edx
+
+.fb_map_loop:
+    mov edx, [fb_map_paginas]
+    cmp edx, 0
+    je .sem_fb_map
+    mov ecx, [fb_map_base]
+    mov eax, ecx
+    shr eax, 30
+    and eax, 3
+    mov ebx, ecx
+    shr ebx, 21
+    and ebx, 511
+    mov esi, eax
+    shl esi, 12
+    add esi, 0x00003000
+    shl ebx, 3
+    add esi, ebx
+    mov edi, ecx
+    or edi, 0x00000087
+    mov [esi], edi
+    add dword [fb_map_base], 0x00200000
+    dec dword [fb_map_paginas]
+    jmp .fb_map_loop
+
+.sem_fb_map:
     ; CR3
     mov eax, 0x00001000
     mov cr3, eax
@@ -245,3 +445,7 @@ modo_longo_64:
     mov rdi, ENDERECO_INFO_INICIALIZACAO
     mov rax, ENDERECO_NUCLEO_ALTO
     jmp rax
+
+fb_map_endereco: dd 0
+fb_map_base:     dd 0
+fb_map_paginas:  dd 0

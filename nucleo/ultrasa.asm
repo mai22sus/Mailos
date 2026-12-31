@@ -342,6 +342,8 @@ ultrasa_validar_magic:
 ;          ultrasa_buffer_bloco = dados
 ; Saída: CF=0 ok
 ; ------------------------------------------------------------
+ULTRASA_DISCO_LBA_BASE equ 1024  ; reserva área de boot (MBR/stage2/kernel/terminal)
+
 ultrasa_ler_bloco:
     push rbx
     push rcx
@@ -371,6 +373,7 @@ ultrasa_ler_bloco:
     ; 2 setores por bloco
     mov ebx, eax
     shl ebx, 1                  ; LBA setor
+    add ebx, ULTRASA_DISCO_LBA_BASE
     mov eax, ebx
     lea rdi, [ultrasa_buffer_bloco]
     call ata_ler_setor
@@ -417,6 +420,7 @@ ultrasa_escrever_bloco:
 .disco:
     mov ebx, eax
     shl ebx, 1
+    add ebx, ULTRASA_DISCO_LBA_BASE
     mov eax, ebx
     lea rsi, [ultrasa_buffer_bloco]
     call ata_escrever_setor
@@ -2456,7 +2460,7 @@ ultrasa_formatar_disco:
 ; Saída: CF=0 ok
 ; ------------------------------------------------------------
 BOOT_BUFFER equ 0x00030000
-BOOT_BUFFER_MAX equ 65536
+BOOT_BUFFER_MAX equ 262144
 
 ultrasa_instalar_boot_disco:
     push rax
@@ -2604,14 +2608,88 @@ nome_boot_terminal: db 'PROGRAMAS/TERMINAL', 0
 nome_boot_interface: db 'INTERFACE/INTERFACE', 0
 nome_boot_mbr2: db 'MBRDISCO', 0
 nome_boot_stage2b: db 'STAGE2', 0
+nome_iso_carregador: db 'INICIALIZACAO/CARREGADOR', 0
+nome_iso_instalador: db 'PROGRAMAS/INSTALADOR', 0
+nome_iso_logo: db 'IMAGENS/LOGO.JPG', 0
+
+nome_dst_mbr: db 'MBRDISCO', 0
+nome_dst_stage2: db 'STAGE2', 0
+nome_dst_carregador: db 'CARREGADOR', 0
+nome_dst_nucleo: db 'NUCLEO', 0
+nome_dst_terminal: db 'TERMINAL', 0
+nome_dst_instalador: db 'INSTALADOR', 0
+nome_dst_interface: db 'INTERFACE', 0
+nome_dst_logo: db 'LOGO.JPG', 0
+
+; ------------------------------------------------------------
+; ultrasa_copiar_iso_para_disco
+; Copia um arquivo da ISO para o UltraSA (disco montado).
+; Entrada: RSI = caminho na ISO, RDI = nome destino no UltraSA
+; Saída: CF=0 ok
+; ------------------------------------------------------------
+ultrasa_copiar_iso_para_disco:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+
+    mov r8, rsi             ; iso path
+    mov r9, rdi             ; dest name
+
+    ; ler da ISO
+    mov rsi, r8
+    mov rdi, BOOT_BUFFER
+    mov rcx, BOOT_BUFFER_MAX
+    call ultrasa_iso_ler_arquivo
+    cmp rax, 0xFFFFFFFFFFFFFFFF
+    je .erro
+    mov rbx, rax            ; tamanho
+
+    ; tentar escrever (arquivo pode não existir)
+    mov rsi, r9
+    mov rdi, BOOT_BUFFER
+    mov rcx, rbx
+    call ultrasa_escrever_arquivo
+    jnc .ok
+
+    ; criar e tentar novamente
+    mov rsi, r9
+    mov dl, ULTRASA_TIPO_ARQUIVO
+    call ultrasa_criar_entrada
+    jc .erro
+    mov rsi, r9
+    mov rdi, BOOT_BUFFER
+    mov rcx, rbx
+    call ultrasa_escrever_arquivo
+    jc .erro
+
+.ok:
+    clc
+    jmp .fim
+.erro:
+    stc
+.fim:
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
 
 ; ------------------------------------------------------------
 ; ultrasa_instalar_sistema_disco
-; Faz instalação completa no disco sem alternar ATA/ATAPI:
+; Faz instalação completa no disco:
 ; 1) lê arquivos da ISO (ATAPI)
-; 2) formata/monta UltraSA no disco (ATA)
-; 3) escreve arquivos no UltraSA
-; 4) grava bootloader (ATA)
+; 2) grava bootloader/kernel/terminal em setores fixos (ATA)
+; 3) formata e monta UltraSA no disco
+; 4) copia todos os arquivos da ISO para o UltraSA do disco
 ; Saída: CF=0 ok
 ; ------------------------------------------------------------
 ultrasa_instalar_sistema_disco:
@@ -2698,6 +2776,63 @@ ultrasa_instalar_sistema_disco:
     mov ecx, r8d
     call ultrasa_escrever_buffer_setores
     jc .erro
+
+    ; ---- INSTALADOR (blob para boot por disco) ----
+    lea rsi, [nome_iso_instalador]
+    mov rdi, BOOT_BUFFER
+    mov rcx, BOOT_BUFFER_MAX
+    call ultrasa_iso_ler_arquivo
+    cmp rax, 0xFFFFFFFFFFFFFFFF
+    je .erro
+    mov r8d, eax
+    mov eax, 224
+    mov rsi, BOOT_BUFFER
+    mov ecx, r8d
+    call ultrasa_escrever_buffer_setores
+    jc .erro
+
+    ; ---- INTERFACE (blob para boot por disco) ----
+    lea rsi, [nome_boot_interface]
+    mov rdi, BOOT_BUFFER
+    mov rcx, BOOT_BUFFER_MAX
+    call ultrasa_iso_ler_arquivo
+    cmp rax, 0xFFFFFFFFFFFFFFFF
+    je .erro
+    mov r8d, eax
+    mov eax, 320
+    mov rsi, BOOT_BUFFER
+    mov ecx, r8d
+    call ultrasa_escrever_buffer_setores
+    jc .erro
+
+    ; ---- CARREGADOR (cópia no disco) ----
+    lea rsi, [nome_iso_carregador]
+    mov rdi, BOOT_BUFFER
+    mov rcx, BOOT_BUFFER_MAX
+    call ultrasa_iso_ler_arquivo
+    cmp rax, 0xFFFFFFFFFFFFFFFF
+    je .erro
+    mov r8d, eax
+    mov eax, 832
+    mov rsi, BOOT_BUFFER
+    mov ecx, r8d
+    call ultrasa_escrever_buffer_setores
+    jc .erro
+
+    ; ---- LOGO.JPG (cópia no disco) ----
+    lea rsi, [nome_iso_logo]
+    mov rdi, BOOT_BUFFER
+    mov rcx, BOOT_BUFFER_MAX
+    call ultrasa_iso_ler_arquivo
+    cmp rax, 0xFFFFFFFFFFFFFFFF
+    je .logo_fim
+    mov r8d, eax
+    mov eax, 896
+    mov rsi, BOOT_BUFFER
+    mov ecx, r8d
+    call ultrasa_escrever_buffer_setores
+    jc .erro
+.logo_fim:
 
     clc
     jmp .fim

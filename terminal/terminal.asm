@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.7.2026
+; MailOS Beta v0.2 compilação 0.8.2026
 ; Terminal independente (usuário, ring 3)
 ; Arquivo: terminal/terminal.asm
 ; Comunica-se com o núcleo exclusivamente por chamadas de sistema (int 0x80).
@@ -27,6 +27,8 @@ SYS_USA_COPIAR         equ 22
 SYS_USA_INFO           equ 23
 SYS_USA_ISO_LISTAR     equ 26
 SYS_USA_ISO_LER        equ 27
+SYS_DESLIGAR           equ 34
+SYS_REINICIAR          equ 35
 
 TAMANHO_BUFFER_ENTRADA equ 128
 TAMANHO_BUFFER_ARQ     equ 1024
@@ -117,10 +119,38 @@ loop_principal:
     mov rdi, comando_ajuda
     call comparar_string
     cmp rax, 1
-    jne .desconhecido
+    jne .tenta_desligar
     mov rbx, msg_ajuda_principal
     mov rcx, msg_ajuda_principal_fim - msg_ajuda_principal
     mov rax, SYS_ESCREVER_TEXTO
+    int 0x80
+    jmp loop_principal
+
+.tenta_desligar:
+    mov rsi, buffer_entrada
+    mov rdi, comando_desligar
+    call comparar_string
+    cmp rax, 1
+    jne .tenta_reiniciar
+    mov rbx, msg_desligando
+    mov rcx, msg_desligando_fim - msg_desligando
+    mov rax, SYS_ESCREVER_TEXTO
+    int 0x80
+    mov rax, SYS_DESLIGAR
+    int 0x80
+    jmp loop_principal
+
+.tenta_reiniciar:
+    mov rsi, buffer_entrada
+    mov rdi, comando_reiniciar
+    call comparar_string
+    cmp rax, 1
+    jne .desconhecido
+    mov rbx, msg_reiniciando
+    mov rcx, msg_reiniciando_fim - msg_reiniciando
+    mov rax, SYS_ESCREVER_TEXTO
+    int 0x80
+    mov rax, SYS_REINICIAR
     int 0x80
     jmp loop_principal
 
@@ -178,7 +208,7 @@ comparar_string:
 ; ------------------------------------------------------------
 mensagem_boas_vindas:
     db '========================================', 10
-    db ' MailOS Beta v0.2 compilacao 0.7.2026', 10
+    db ' MailOS Beta v0.2 compilacao 0.8.2026', 10
     db '========================================', 10
     db 'Digite "ajuda" para ver comandos disponiveis.', 10, 10
 mensagem_boas_vindas_fim:
@@ -208,15 +238,24 @@ msg_iso_vazio_fim:
 
 msg_ajuda_principal:
     db 'Comandos disponiveis:', 10
-    db '  ajuda     - mostra esta ajuda', 10
-    db '  mailos    - abre a interface grafica', 10
-    db '  instalar  - abre o instalador do MailOS', 10
+    db '  ajuda      - mostra esta ajuda', 10
+    db '  mailos     - abre a interface grafica', 10
+    db '  instalar   - abre o instalador do MailOS', 10
+    db '  desligar   - desliga o computador', 10
+    db '  reiniciar  - reinicia o computador', 10
 msg_ajuda_principal_fim:
+
+msg_desligando: db 'Desligando o MailOS...', 10
+msg_desligando_fim:
+msg_reiniciando: db 'Reiniciando o MailOS...', 10
+msg_reiniciando_fim:
 
 
 comando_mailos: db 'mailos', 0
 comando_instalar: db 'instalar', 0
 comando_ajuda: db 'ajuda', 0
+comando_desligar: db 'desligar', 0
+comando_reiniciar: db 'reiniciar', 0
 comando_sair: db 'sair', 0
 comando_listar: db 'listar', 0
 comando_info: db 'info', 0

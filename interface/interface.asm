@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.7.2026
+; MailOS Beta v0.2 compilação 0.8.2026
 ; Interface gráfica independente (usuário, ring 3)
 ; Arquivo: interface/interface.asm
 ; Ambiente gráfico com mouse PS/2 (polling) e cursor estilo Win95.
@@ -23,6 +23,8 @@ SYS_ATIVAR_GRAFICO     equ 10
 SYS_DESATIVAR_GRAFICO  equ 11
 
 SYS_CARREGAR_ARQUIVO   equ 15
+SYS_DESLIGAR           equ 34
+SYS_REINICIAR          equ 35
 
 inicio_interface:
     ; Obter informações do framebuffer
@@ -91,6 +93,12 @@ inicio_interface:
     call cursor_atualizar_posicao
 
 .processar_janela:
+    ; Se janela de desligamento aberta (modal), processar primeiro
+    mov eax, JANELA_TIPO_DESLIGAR
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    jne .processar_desligar
+
     ; Se janela de saída aberta, processar mouse da janela
     mov eax, JANELA_TIPO_SAIDA
     call janela_obter_por_tipo
@@ -114,9 +122,70 @@ inicio_interface:
     je .fechar_saida
     cmp al, 1
     jne .atualizar_relogio
-    ; redraw modal (mantém escurecimento e janela nítida)
+    ; redraw leve (janela já está sobre fundo escurecido)
     call cursor_ocultar
-    call app_saida_redesenhar_modal
+    mov eax, JANELA_TIPO_SAIDA
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .atualizar_relogio
+    call janela_desenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .atualizar_relogio
+
+.processar_desligar:
+    ; manter estado do iniciar sincronizado
+    mov al, [mouse_botoes]
+    and al, 1
+    mov [iniciar_mouse_antes], al
+
+    cmp byte [mouse_alterado], 0
+    je .atualizar_relogio
+
+    call app_desligar_processar_mouse
+    ; AL=1 redraw/consumiu, AH=acao (0 nada,1 confirmar,2 cancelar)
+    cmp ah, 1
+    je .confirmar_desligar
+    cmp ah, 2
+    je .fechar_desligar
+    cmp al, 1
+    jne .atualizar_relogio
+    ; redraw leve (janela já está sobre fundo escurecido)
+    call cursor_ocultar
+    mov eax, JANELA_TIPO_DESLIGAR
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .atualizar_relogio
+    call janela_desenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .atualizar_relogio
+
+.confirmar_desligar:
+    call cursor_ocultar
+    call mouse_finalizar
+    mov rax, SYS_DESATIVAR_GRAFICO
+    int 0x80
+    cmp byte [app_desligar_opcao], 1
+    je .fazer_reiniciar
+    mov rax, SYS_DESLIGAR
+    int 0x80
+    jmp .sair_interface
+.fazer_reiniciar:
+    mov rax, SYS_REINICIAR
+    int 0x80
+    jmp .sair_interface
+
+.fechar_desligar:
+    mov eax, JANELA_TIPO_DESLIGAR
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .atualizar_relogio
+    call janela_fechar
+    call cursor_ocultar
+    call desktop_redesenhar
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -155,6 +224,12 @@ inicio_interface:
     cmp al, 27
     jne .loop_principal
 
+    ; ESC: se janela de desligamento aberta, cancelar
+    mov eax, JANELA_TIPO_DESLIGAR
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    jne .esc_cancelar_desligar
+
     ; ESC: se janela de saída aberta, cancelar; senão abrir confirmação
     mov eax, JANELA_TIPO_SAIDA
     call janela_obter_por_tipo
@@ -165,6 +240,15 @@ inicio_interface:
     call app_saida_abrir
     call cursor_ocultar
     call app_saida_redesenhar_modal
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .loop_principal
+
+.esc_cancelar_desligar:
+    call janela_fechar
+    call cursor_ocultar
+    call desktop_redesenhar
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -208,6 +292,7 @@ inicio_interface:
 %include "interface/menu_iniciar.asm"
 %include "interface/janelas.asm"
 %include "interface/app_saida.asm"
+%include "interface/app_desligar.asm"
 %include "interface/jpg_decodificar.asm"
 %include "interface/jpg_leitor.asm"
 %include "interface/jpg_huffman.asm"

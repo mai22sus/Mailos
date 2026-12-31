@@ -697,7 +697,28 @@ iniciar_processar_mouse:
     mov ebx, [mouse_y]
     call menu_iniciar_ponto_dentro
     cmp al, 1
-    je .atualiza_antes
+    jne .fecha_menu_fora
+
+    ; Clique dentro do menu: verificar item "Desligar..."
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call menu_iniciar_item_desligar_hit
+    cmp al, 1
+    jne .atualiza_antes
+
+    ; Abre diálogo de desligamento
+    mov byte [iniciar_botao_estado], 0
+    mov byte [iniciar_pressionado], 0
+    call menu_iniciar_fechar
+    call app_desligar_abrir
+    call cursor_ocultar
+    call app_desligar_redesenhar_modal
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .atualiza_antes
+
+.fecha_menu_fora:
     mov byte [iniciar_botao_estado], 0
     mov byte [iniciar_pressionado], 0
     call menu_iniciar_fechar

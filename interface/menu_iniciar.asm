@@ -168,6 +168,50 @@ menu_iniciar_desenhar:
     mov edx, MENU_INICIAR_FAIXA_LARGURA
     call fonte_vertical_desenhar_texto_menu
 
+    ; Linha separadora acima do item "Desligar..."
+    mov edi, MENU_INICIAR_COR_ESCURO
+    mov eax, r9d
+    add eax, r11d
+    sub eax, 40
+    mov ebx, 1
+    mov ecx, r10d
+    sub ecx, MENU_INICIAR_FAIXA_LARGURA + 8
+    mov edx, r8d
+    add edx, MENU_INICIAR_FAIXA_LARGURA + 6
+    call barra_tarefas_preencher_retangulo
+    mov edi, MENU_INICIAR_COR_CLARA
+    mov eax, r9d
+    add eax, r11d
+    sub eax, 39
+    mov ebx, 1
+    mov ecx, r10d
+    sub ecx, MENU_INICIAR_FAIXA_LARGURA + 8
+    mov edx, r8d
+    add edx, MENU_INICIAR_FAIXA_LARGURA + 6
+    call barra_tarefas_preencher_retangulo
+
+    ; Ícone pequeno (desligar)
+    mov edi, r8d
+    add edi, MENU_INICIAR_FAIXA_LARGURA + 10
+    mov eax, r9d
+    add eax, r11d
+    sub eax, 34
+    mov esi, eax
+    call menu_iniciar_desenhar_icone_desligar
+
+    ; Texto "Desligar..."
+    lea rsi, [rel menu_iniciar_texto_desligar]
+    mov edx, menu_iniciar_texto_desligar_fim - menu_iniciar_texto_desligar
+    mov edi, r8d
+    add edi, MENU_INICIAR_FAIXA_LARGURA + 36
+    mov eax, r9d
+    add eax, r11d
+    sub eax, 30
+    mov r9d, eax
+    mov ebx, MENU_INICIAR_COR_PRETO
+    mov ecx, TEXTO_FUNDO_TRANSPARENTE
+    call texto_desenhar_string
+
 .fim:
     pop r11
     pop r10
@@ -306,3 +350,166 @@ menu_iniciar_ponto_dentro:
     pop rcx
     pop rbx
     ret
+
+; ------------------------------------------------------------
+; menu_iniciar_item_desligar_hit
+; Entrada: EAX=x, EBX=y
+; Saída: AL=1 se dentro do item "Desligar..."
+; ------------------------------------------------------------
+menu_iniciar_item_desligar_hit:
+    push rbx
+    push rcx
+    push rdx
+    push r8
+    push r9
+    push r10
+    push r11
+
+    mov r8d, eax
+    mov r9d, ebx
+    call menu_iniciar_obter_posicao
+    ; eax=x, ebx=y, ecx=larg, edx=alt
+    mov r10d, eax
+    mov r11d, ebx
+
+    ; item: x = menu_x + faixa + 4, w = largura - faixa - 8
+    ; y = menu_y + alt - 36, h = 28
+    mov eax, r10d
+    add eax, MENU_INICIAR_FAIXA_LARGURA + 4
+    mov ebx, r11d
+    add ebx, edx
+    sub ebx, 36
+    mov ecx, ecx
+    sub ecx, MENU_INICIAR_FAIXA_LARGURA + 8
+    mov edx, 28
+
+    cmp r8d, eax
+    jb .nao
+    mov r10d, eax
+    add r10d, ecx
+    cmp r8d, r10d
+    jae .nao
+    cmp r9d, ebx
+    jb .nao
+    mov r10d, ebx
+    add r10d, edx
+    cmp r9d, r10d
+    jae .nao
+    mov al, 1
+    jmp .fim
+.nao:
+    xor al, al
+.fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+; ------------------------------------------------------------
+; menu_iniciar_desenhar_icone_desligar
+; Entrada: EDI=x, ESI=y (topo do ícone 16x16)
+; Ícone simples estilo computador/energia (Win95-like)
+; ------------------------------------------------------------
+menu_iniciar_desenhar_icone_desligar:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rdi
+    push rsi
+    push r8
+    push r9
+
+    mov r8d, edi
+    mov r9d, esi
+
+    ; monitor (caixa azul)
+    mov edi, 0x00000080
+    mov eax, r9d
+    add eax, 1
+    mov ebx, 10
+    mov ecx, 14
+    mov edx, r8d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo
+
+    ; moldura clara
+    mov edi, 0x00FFFFFF
+    mov eax, r9d
+    add eax, 1
+    mov ebx, 1
+    mov ecx, 14
+    mov edx, r8d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo
+    mov edi, 0x00FFFFFF
+    mov eax, r9d
+    add eax, 1
+    mov ebx, 10
+    mov ecx, 1
+    mov edx, r8d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo
+
+    ; moldura escura
+    mov edi, 0x00000000
+    mov eax, r9d
+    add eax, 10
+    mov ebx, 1
+    mov ecx, 14
+    mov edx, r8d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo
+    mov edi, 0x00000000
+    mov eax, r9d
+    add eax, 1
+    mov ebx, 10
+    mov ecx, 1
+    mov edx, r8d
+    add edx, 14
+    call barra_tarefas_preencher_retangulo
+
+    ; base do monitor
+    mov edi, 0x00C0C0C0
+    mov eax, r9d
+    add eax, 12
+    mov ebx, 2
+    mov ecx, 8
+    mov edx, r8d
+    add edx, 4
+    call barra_tarefas_preencher_retangulo
+    mov edi, 0x00808080
+    mov eax, r9d
+    add eax, 14
+    mov ebx, 1
+    mov ecx, 12
+    mov edx, r8d
+    add edx, 2
+    call barra_tarefas_preencher_retangulo
+
+    ; "botão power" vermelho pequeno
+    mov edi, 0x00FF0000
+    mov eax, r9d
+    add eax, 4
+    mov ebx, 3
+    mov ecx, 3
+    mov edx, r8d
+    add edx, 10
+    call barra_tarefas_preencher_retangulo
+
+    pop r9
+    pop r8
+    pop rsi
+    pop rdi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+menu_iniciar_texto_desligar: db 'Desligar...'
+menu_iniciar_texto_desligar_fim:
