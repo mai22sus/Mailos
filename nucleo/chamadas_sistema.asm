@@ -34,6 +34,24 @@ SYS_MOUSE_INICIALIZAR  equ 12
 SYS_MOUSE_OBTER_ESTADO equ 13
 SYS_MOUSE_FINALIZAR    equ 14
 SYS_CARREGAR_ARQUIVO   equ 15
+SYS_USA_LISTAR         equ 16
+SYS_USA_LER            equ 17
+SYS_USA_ESCREVER       equ 18
+SYS_USA_CRIAR          equ 19
+SYS_USA_MKDIR          equ 20
+SYS_USA_REMOVER        equ 21
+SYS_USA_COPIAR         equ 22
+SYS_USA_INFO           equ 23
+SYS_USA_MONTAR         equ 24
+SYS_USA_FORMATAR       equ 25
+SYS_USA_ISO_LISTAR     equ 26
+SYS_USA_ISO_LER        equ 27
+SYS_EXECUTAR_INSTALADOR equ 28
+SYS_DEFINIR_COR_VGA    equ 29
+SYS_POSICIONAR_CURSOR  equ 30
+SYS_DISCO_INFO         equ 31
+SYS_INSTALAR_BOOT_DISCO equ 32
+SYS_INSTALAR_SISTEMA_DISCO equ 33
 
 chamadas_sistema_inicializar:
     ret
@@ -95,6 +113,42 @@ isr_syscall_80:
     je .sys_mouse_finalizar
     cmp rax, SYS_CARREGAR_ARQUIVO
     je .sys_carregar_arquivo
+    cmp rax, SYS_USA_LISTAR
+    je .sys_usa_listar
+    cmp rax, SYS_USA_LER
+    je .sys_usa_ler
+    cmp rax, SYS_USA_ESCREVER
+    je .sys_usa_escrever
+    cmp rax, SYS_USA_CRIAR
+    je .sys_usa_criar
+    cmp rax, SYS_USA_MKDIR
+    je .sys_usa_mkdir
+    cmp rax, SYS_USA_REMOVER
+    je .sys_usa_remover
+    cmp rax, SYS_USA_COPIAR
+    je .sys_usa_copiar
+    cmp rax, SYS_USA_INFO
+    je .sys_usa_info
+    cmp rax, SYS_USA_MONTAR
+    je .sys_usa_montar
+    cmp rax, SYS_USA_FORMATAR
+    je .sys_usa_formatar
+    cmp rax, SYS_USA_ISO_LISTAR
+    je .sys_usa_iso_listar
+    cmp rax, SYS_USA_ISO_LER
+    je .sys_usa_iso_ler
+    cmp rax, SYS_EXECUTAR_INSTALADOR
+    je .sys_executar_instalador
+    cmp rax, SYS_DEFINIR_COR_VGA
+    je .sys_definir_cor_vga
+    cmp rax, SYS_POSICIONAR_CURSOR
+    je .sys_posicionar_cursor
+    cmp rax, SYS_DISCO_INFO
+    je .sys_disco_info
+    cmp rax, SYS_INSTALAR_BOOT_DISCO
+    je .sys_instalar_boot_disco
+    cmp rax, SYS_INSTALAR_SISTEMA_DISCO
+    je .sys_instalar_sistema_disco
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -212,6 +266,72 @@ isr_syscall_80:
     mov rax, 1
     jmp .retorno
 
+.sys_executar_instalador:
+    call carregar_instalador_da_iso
+    jc .exec_erro
+    mov rsp, 0x0009F000
+    ; mapear user
+    or qword [0x00001000], 0x00000004
+    or qword [0x00002000], 0x00000004
+    mov rax, 0x00200087
+    mov [0x00003008], rax
+    mov rax, 0x00400087
+    mov [0x00003010], rax
+    mov rax, cr3
+    mov cr3, rax
+    ; iretq para instalador (ring 3)
+    push qword SELETOR_DADOS_USUARIO
+    push qword PILHA_USUARIO_TOPO
+    pushfq
+    pop rbx
+    or rbx, 0x200
+    push rbx
+    push qword SELETOR_CODIGO_USUARIO
+    push qword ENDERECO_CARREGAMENTO_INTERFACE
+    iretq
+
+.sys_definir_cor_vga:
+    ; RBX = atributo VGA
+    mov al, bl
+    mov [cor_atributo_vga_atual], al
+    xor rax, rax
+    jmp .retorno
+
+.sys_posicionar_cursor:
+    ; RBX = linha, RCX = coluna
+    mov al, bl
+    mov [cursor_linha], al
+    mov al, cl
+    mov [cursor_coluna], al
+    call video_atualizar_cursor_hardware
+    xor rax, rax
+    jmp .retorno
+
+.sys_disco_info:
+    ; RBX = ptr struct: u8 presente, u8 pad, u16 pad, u32 tamanho_mb
+    ; Inicializa ATA sob demanda (somente quando solicitada info/instalação)
+    call ata_inicializar
+    mov rdi, rbx
+    mov al, [ata_presente]
+    mov [rdi], al
+    mov byte [rdi+1], 0
+    mov word [rdi+2], 0
+    mov dword [rdi+4], 16      ; disco.img 16MB (fixo para este projeto)
+    xor rax, rax
+    jmp .retorno
+
+.sys_instalar_boot_disco:
+    call ultrasa_instalar_boot_disco
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_instalar_sistema_disco:
+    call ultrasa_instalar_sistema_disco
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
 .sys_sair_programa:
     mov rsp, 0x0009F000
     jmp retornar_para_terminal
@@ -220,6 +340,144 @@ isr_syscall_80:
     ; RBX = ptr struct: [dir_ptr:8][dir_len:4][pad:4][file_ptr:8][file_len:4][pad:4][dest:8][max_size:4][pad:4]
     mov rdi, rbx
     call iso_carregar_arquivo_por_struct
+    jmp .retorno
+
+.sys_usa_listar:
+    ; RBX=buf, RCX=max
+    mov rdi, rbx
+    ; RCX já é max
+    call ultrasa_listar
+    jmp .retorno
+
+.sys_usa_ler:
+    ; RBX=nome, RCX=buf, RDX=max
+    mov rsi, rbx
+    mov rdi, rcx
+    mov rcx, rdx
+    call ultrasa_ler_arquivo
+    jmp .retorno
+
+.sys_usa_escrever:
+    ; RBX=nome, RCX=buf, RDX=tamanho
+    mov rsi, rbx
+    mov rdi, rcx
+    mov rcx, rdx
+    call ultrasa_escrever_arquivo
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_criar:
+    ; RBX=nome
+    mov rsi, rbx
+    mov dl, ULTRASA_TIPO_ARQUIVO
+    call ultrasa_criar_entrada
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_mkdir:
+    ; RBX=nome
+    mov rsi, rbx
+    mov dl, ULTRASA_TIPO_DIRETORIO
+    call ultrasa_criar_entrada
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_remover:
+    ; RBX=nome
+    mov rsi, rbx
+    call ultrasa_remover
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_copiar:
+    ; RBX=src, RCX=dst (copia dentro do UltraSA)
+    mov r8, rcx             ; salvar dst
+    mov rsi, rbx
+    lea rdi, [ultrasa_copia_buffer]
+    mov rcx, ULTRASA_COPIA_MAX
+    call ultrasa_ler_arquivo
+    cmp rax, 0xFFFFFFFFFFFFFFFF
+    je .usa_erro
+    mov rdx, rax            ; tamanho
+    mov rsi, r8             ; dst
+    lea rdi, [ultrasa_copia_buffer]
+    mov rcx, rdx
+    call ultrasa_escrever_arquivo
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_info:
+    ; RBX=buf, RCX=max
+    mov rdi, rbx
+    call ultrasa_info
+    jmp .retorno
+
+.sys_usa_montar:
+    ; RBX=tipo (1=RAM,2=DISCO)
+    cmp bl, ULTRASA_DEV_RAM
+    je .montar_ram
+    cmp bl, ULTRASA_DEV_DISCO
+    je .montar_disco
+    jmp .usa_erro
+.montar_ram:
+    mov byte [ultrasa_dispositivo_atual], ULTRASA_DEV_RAM
+    call ultrasa_montar
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+.montar_disco:
+    call ata_inicializar
+    cmp byte [ata_presente], 1
+    jne .usa_erro
+    mov byte [ultrasa_dispositivo_atual], ULTRASA_DEV_DISCO
+    call ultrasa_montar
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_formatar:
+    ; RBX=tipo
+    cmp bl, ULTRASA_DEV_RAM
+    je .fmt_ram
+    cmp bl, ULTRASA_DEV_DISCO
+    je .fmt_disco
+    jmp .usa_erro
+.fmt_ram:
+    call ultrasa_formatar_ram
+    mov byte [ultrasa_montado], 1
+    xor rax, rax
+    jmp .retorno
+.fmt_disco:
+    call ata_inicializar
+    cmp byte [ata_presente], 1
+    jne .usa_erro
+    mov byte [ultrasa_dispositivo_atual], ULTRASA_DEV_DISCO
+    ; formatar disco com layout simples
+    call ultrasa_formatar_disco
+    jc .usa_erro
+    xor rax, rax
+    jmp .retorno
+
+.sys_usa_iso_listar:
+    mov rdi, rbx
+    call ultrasa_iso_listar
+    jmp .retorno
+
+.sys_usa_iso_ler:
+    ; RBX=nome, RCX=buf, RDX=max
+    mov rsi, rbx
+    mov rdi, rcx
+    mov rcx, rdx
+    call ultrasa_iso_ler_arquivo
+    jmp .retorno
+
+.usa_erro:
+    mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
 
 .sys_sair:

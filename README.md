@@ -4,7 +4,7 @@
 
 ## Versão
 
-**MailOS Beta v0.2 (compilação 0.6.2026)**
+**MailOS Beta v0.2 (compilação 0.7.2026)**
 
 ## Sobre o projeto
 
@@ -26,6 +26,9 @@ Nesta primeira versão, o sistema já inicia e mostra um terminal básico na tel
 - Janela de confirmação de saída ao pressionar `ESC` (Sim/Não/X), modal e com escurecimento do fundo
 - Fonte 8x16 própria (estilo MS Sans Serif, recriada em bitmap) para textos da interface gráfica
 - Relógio digital real (`HH:MM`) no canto inferior direito da barra de tarefas, lido do RTC CMOS
+- **UltraSA (Ultra Sistema de Arquivos)**: sistema de arquivos próprio do MailOS (inspirado em conceitos do ISO 9660), com backend em RAM (volátil), camada de abstração para disco ATA (persistente) e compatibilidade de leitura com ISO 9660. No terminal, use `ultra` para entrar no modo UltraSA (`listar`, `info`, `criar`, `pasta`, `apagar`, `ler`, `escrever`, `copiar`, `listariso`, `leriso`).
+- **Instalador em modo texto** (programa separado, comando `instalar`): interface azul clássica em tela cheia, navegação por teclado (setas/ENTER/ESC), detecta disco virtual, formata volume UltraSA e copia arquivos do MailOS da ISO para o `disco.img` (16 MB, persistente, conectado pelo QEMU via `tasks.json`)
+- **Terminal:** comandos principais `ajuda`, `mailos`, `instalar`, `ultra`
 
 ## Objetivo
 

@@ -11,6 +11,7 @@ buffer_fim:          dq 0
 buffer_quantidade:   dq 0
 
 tecla_shift_ativa:   db 0
+tecla_estendida:     db 0
 
 teclado_inicializar:
     push rax
@@ -21,6 +22,7 @@ teclado_inicializar:
     mov qword [buffer_fim], 0
     mov qword [buffer_quantidade], 0
     mov byte [tecla_shift_ativa], 0
+    mov byte [tecla_estendida], 0
 
     ; Limpar buffer do controlador de teclado (descartar bytes pendentes)
     mov rcx, 16
@@ -49,6 +51,12 @@ teclado_tratar_scancode:
     push rsi
 
     mov al, bl
+    cmp al, 0xE0
+    jne .nao_ext
+    mov byte [tecla_estendida], 1
+    jmp .fim
+.nao_ext:
+
     ; tecla liberada?
     test al, 0x80
     jnz .tecla_liberada
@@ -59,11 +67,41 @@ teclado_tratar_scancode:
     cmp al, 0x36        ; shift direito
     je .shift_press
 
+    ; setas estendidas
+    cmp byte [tecla_estendida], 1
+    jne .normal
+    mov byte [tecla_estendida], 0
+    cmp al, 0x48
+    je .seta_cima
+    cmp al, 0x50
+    je .seta_baixo
+    cmp al, 0x4B
+    je .seta_esq
+    cmp al, 0x4D
+    je .seta_dir
+    jmp .fim
+.seta_cima:
+    mov al, 128
+    call teclado_buffer_colocar
+    jmp .fim
+.seta_baixo:
+    mov al, 129
+    call teclado_buffer_colocar
+    jmp .fim
+.seta_esq:
+    mov al, 130
+    call teclado_buffer_colocar
+    jmp .fim
+.seta_dir:
+    mov al, 131
+    call teclado_buffer_colocar
+    jmp .fim
+
+.normal:
     ; converter scancode para ASCII
     call teclado_scancode_para_ascii
     cmp al, 0
     je .fim
-
     call teclado_buffer_colocar
     jmp .fim
 
@@ -73,6 +111,11 @@ teclado_tratar_scancode:
 
 .tecla_liberada:
     and al, 0x7F
+    cmp byte [tecla_estendida], 1
+    jne .rel_normal
+    mov byte [tecla_estendida], 0
+    jmp .fim
+.rel_normal:
     cmp al, 0x2A
     je .shift_solto
     cmp al, 0x36

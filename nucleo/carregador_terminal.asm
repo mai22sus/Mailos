@@ -22,10 +22,22 @@ nome_pasta_interface: db 'INTERFACE'
 nome_pasta_interface_fim:
 tamanho_nome_pasta_interface: dq nome_pasta_interface_fim - nome_pasta_interface
 
+nome_instalador: db 'INSTALADOR.;1'
+nome_instalador_fim:
+tamanho_nome_instalador: dq nome_instalador_fim - nome_instalador
+
+nome_pasta_instalador: db 'INSTALADOR'
+nome_pasta_instalador_fim:
+tamanho_nome_pasta_instalador: dq nome_pasta_instalador_fim - nome_pasta_instalador
+
 lba_interface: dd 0
 tamanho_interface: dd 0
 lba_pasta_interface: dd 0
 tamanho_pasta_interface_dir: dd 0
+lba_instalador: dd 0
+tamanho_instalador: dd 0
+lba_pasta_instalador: dd 0
+tamanho_pasta_instalador_dir: dd 0
 
 lba_raiz_kernel:     dd 0
 tamanho_raiz_kernel: dd 0
@@ -515,6 +527,114 @@ retornar_para_terminal:
     push qword SELETOR_CODIGO_USUARIO
     push qword ENDERECO_CARREGAMENTO_TERMINAL
     iretq
+
+; ------------------------------------------------------------
+; carregar_instalador_da_iso
+; Carrega /instalador/INSTALADOR para 0x00400000
+; Saída: CF=0 ok
+; ------------------------------------------------------------
+carregar_instalador_da_iso:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+
+    ; Ler diretório raiz em buffer
+    mov eax, [lba_raiz_kernel]
+    mov ecx, [tamanho_raiz_kernel]
+    add ecx, 2047
+    shr ecx, 11
+    cmp ecx, 0
+    jne .setores_ok_inst
+    mov ecx, 1
+.setores_ok_inst:
+    cmp ecx, 16
+    jbe .setores_limite_ok_inst
+    mov ecx, 16
+.setores_limite_ok_inst:
+    mov rdi, ENDERECO_BUFFER_DISCO
+.ler_dir_inst:
+    cmp ecx, 0
+    je .dir_lido_inst
+    call atapi_ler_setor_2048
+    jc .erro
+    add eax, 1
+    add rdi, TAMANHO_SETOR_ISO
+    dec ecx
+    jmp .ler_dir_inst
+
+.dir_lido_inst:
+    ; Procurar pasta PROGRAMAS no diretório raiz
+    mov rsi, ENDERECO_BUFFER_DISCO
+    mov ecx, [tamanho_raiz_kernel]
+    mov rax, nome_pasta_programas
+    mov [nome_alvo_ptr], rax
+    mov rax, [tamanho_nome_pasta_programas]
+    mov [nome_alvo_tamanho], rax
+    call iso_procurar_entrada
+    jc .nao
+
+    mov [lba_pasta_instalador], eax
+    mov [tamanho_pasta_instalador_dir], ebx
+
+    ; Ler diretório PROGRAMAS
+    mov eax, [lba_pasta_instalador]
+    mov ecx, [tamanho_pasta_instalador_dir]
+    add ecx, 2047
+    shr ecx, 11
+    cmp ecx, 0
+    jne .setores_prog_ok_inst
+    mov ecx, 1
+.setores_prog_ok_inst:
+    cmp ecx, 16
+    jbe .setores_prog_limite_ok_inst
+    mov ecx, 16
+.setores_prog_limite_ok_inst:
+    mov rdi, ENDERECO_BUFFER_DISCO
+.ler_dir_prog_inst:
+    cmp ecx, 0
+    je .dir_prog_lido_inst
+    call atapi_ler_setor_2048
+    jc .erro
+    add eax, 1
+    add rdi, TAMANHO_SETOR_ISO
+    dec ecx
+    jmp .ler_dir_prog_inst
+
+.dir_prog_lido_inst:
+    ; Procurar INSTALADOR.;1
+    mov rsi, ENDERECO_BUFFER_DISCO
+    mov ecx, [tamanho_pasta_instalador_dir]
+    mov rax, nome_instalador
+    mov [nome_alvo_ptr], rax
+    mov rax, [tamanho_nome_instalador]
+    mov [nome_alvo_tamanho], rax
+    call iso_procurar_entrada
+    jc .nao
+
+    mov [lba_instalador], eax
+    mov [tamanho_instalador], ebx
+
+    mov eax, [lba_instalador]
+    mov ebx, [tamanho_instalador]
+    mov rdi, ENDERECO_CARREGAMENTO_INTERFACE
+    call iso_carregar_arquivo
+    clc
+    jmp .fim
+
+.nao:
+.erro:
+    stc
+.fim:
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
 
 ; ------------------------------------------------------------
 ; iso_carregar_arquivo_por_struct

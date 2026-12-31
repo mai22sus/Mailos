@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.6.2026
+; MailOS Beta v0.2 compilação 0.7.2026
 ; Interface gráfica independente (usuário, ring 3)
 ; Arquivo: interface/interface.asm
 ; Ambiente gráfico com mouse PS/2 (polling) e cursor estilo Win95.

@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.6.2026
+; MailOS Beta v0.2 compilação 0.7.2026
 ; Núcleo híbrido (x86_64) - MailOS
 ; Arquivo: nucleo/nucleo.asm
 ; Ponto de entrada do núcleo. Inicializa subsistemas e carrega o terminal.
@@ -57,10 +57,26 @@ inicio_nucleo:
     call video_escrever_texto
     call chamadas_sistema_inicializar
 
+    ; Inicializar UltraSA (sistema de arquivos)
+    call ultrasa_inicializar
+
+    ; Se boot por disco, terminal já foi carregado pelo stage2
+    mov rax, [endereco_info_boot]
+    cmp dword [rax + 44], 0xB007D15C
+    je .boot_disco
+
     ; Carregar e iniciar terminal a partir da ISO9660
     mov rsi, mensagem_carregando_terminal
     call video_escrever_texto
     call carregar_terminal_da_iso
+    jmp .pos_boot
+
+.boot_disco:
+    mov rsi, mensagem_boot_disco
+    call video_escrever_texto
+    call iniciar_terminal_usuario
+
+.pos_boot:
 
     ; Se retornar, algo deu errado
     mov rsi, mensagem_terminal_finalizado
@@ -83,6 +99,7 @@ mensagem_iniciando_interrupcoes: db 'MailOS Nucleo: configurando interrupcoes...
 mensagem_iniciando_teclado:    db 'MailOS Nucleo: inicializando teclado...', 10, 0
 mensagem_iniciando_syscalls:   db 'MailOS Nucleo: configurando chamadas de sistema...', 10, 0
 mensagem_carregando_terminal:  db 'MailOS Nucleo: carregando terminal da ISO9660...', 10, 0
+mensagem_boot_disco:           db 'MailOS Nucleo: boot por disco detectado.', 10, 0
 mensagem_terminal_finalizado:  db 'MailOS Nucleo: terminal finalizado. Sistema parado.', 10, 0
 mensagem_erro_terminal:        db 'ERRO: TERMINAL nao encontrado na ISO.', 10, 0
 mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
@@ -99,3 +116,4 @@ mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
 %include "nucleo/chamadas_sistema.asm"
 %include "nucleo/disco_iso9660.asm"
 %include "nucleo/carregador_terminal.asm"
+%include "nucleo/ultrasa.asm"

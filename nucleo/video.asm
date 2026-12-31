@@ -8,6 +8,7 @@ LARGURA_TEXTO_PADRAO equ 80
 ALTURA_TEXTO_PADRAO  equ 25
 ENDERECO_VIDEO_TEXTO equ 0xB8000
 COR_PADRAO_VGA equ 0x07
+cor_atributo_vga_atual: db 0x07
 ENDERECO_FONTE_PADRAO equ 0x000FFA6E
 fonte_endereco: dq ENDERECO_FONTE_PADRAO
 fonte_salva: times 4096 db 0
@@ -110,7 +111,7 @@ video_inicializar:
     ; limpar VGA texto
     mov rdi, ENDERECO_VIDEO_TEXTO
     mov rcx, LARGURA_TEXTO_PADRAO * ALTURA_TEXTO_PADRAO
-    mov ah, COR_PADRAO_VGA
+    mov ah, [cor_atributo_vga_atual]
     mov al, ' '
 .limpar_vga:
     mov [rdi], ax
@@ -520,7 +521,7 @@ video_escrever_caractere:
     add rdi, rbx
     shl rdi, 1
     add rdi, ENDERECO_VIDEO_TEXTO
-    mov ah, COR_PADRAO_VGA
+    mov ah, [cor_atributo_vga_atual]
     mov [rdi], ax
 
     inc byte [cursor_coluna]
@@ -549,7 +550,7 @@ video_escrever_caractere:
     add rdi, rbx
     shl rdi, 1
     add rdi, ENDERECO_VIDEO_TEXTO
-    mov ah, COR_PADRAO_VGA
+    mov ah, [cor_atributo_vga_atual]
     mov al, ' '
     mov [rdi], ax
     jmp .vga_fim
@@ -672,7 +673,7 @@ video_rolar_tela:
     dec rcx
     jnz .copiar_vga
     mov rcx, LARGURA_TEXTO_PADRAO
-    mov ah, COR_PADRAO_VGA
+    mov ah, [cor_atributo_vga_atual]
     mov al, ' '
 .limpar_ultima_vga:
     mov [rdi], ax
@@ -1135,7 +1136,7 @@ grafico_desativar_framebuffer:
     ; limpar buffer de texto VGA
     mov rdi, ENDERECO_VIDEO_TEXTO
     mov rcx, LARGURA_TEXTO_PADRAO * ALTURA_TEXTO_PADRAO
-    mov ah, COR_PADRAO_VGA
+    mov ah, [cor_atributo_vga_atual]
     mov al, ' '
 .limpar_vga:
     mov [rdi], ax
