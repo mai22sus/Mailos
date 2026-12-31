@@ -1,8 +1,8 @@
-name: Publicar site no GitHub Pages
+name: Publicar site do MailOS
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -24,13 +24,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Preparar conteúdo para publicação
+      - name: Preparar conteúdo público
         run: |
           mkdir -p _site_publico
           cp -r site _site_publico/site
-          cp -r wiki _site_publico/wiki
-          cp MailOS.iso _site_publico/MailOS.iso
-          cp README.md _site_publico/README.md
+          if [ -d wiki ]; then
+            cp -r wiki _site_publico/wiki
+          fi
+          if [ -f MailOS.iso ]; then
+            cp MailOS.iso _site_publico/MailOS.iso
+          fi
+          if [ -f README.md ]; then
+            cp README.md _site_publico/README.md
+          fi
           cat > _site_publico/index.html << 'HTML'
           <!DOCTYPE html>
           <html lang="pt-BR">
@@ -49,11 +55,11 @@ jobs:
       - name: Configurar Pages
         uses: actions/configure-pages@v5
 
-      - name: Enviar artefato
+      - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: './_site_publico'
 
-      - name: Publicar no GitHub Pages
+      - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

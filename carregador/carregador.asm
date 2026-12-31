@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.1 compilação 0.1.2026
+; MailOS Beta v0.1 compilação 0.2.2026
 ; Carregador de inicialização (BIOS tradicional / Legacy BIOS)
 ; Arquivo: carregador/carregador.asm
 ; Responsabilidade: inicializar CPU, carregar NUCLEO.BIN da ISO9660
@@ -129,10 +129,28 @@ inicio_carregador:
     mov al, [unidade_boot]
     mov [es:di + 8], al           ; unidade_boot
     mov byte [es:di + 9], 0       ; reservado
+    ; limpar campos de framebuffer (default = indisponível)
+    mov word [es:di + 10], 0      ; fb_flags
+    mov dword [es:di + 12], 0     ; fb_endereco
+    mov dword [es:di + 16], 0     ; fb_pitch
+    mov dword [es:di + 20], 0     ; fb_largura
+    mov dword [es:di + 24], 0     ; fb_altura
+    mov byte [es:di + 28], 0      ; fb_bpp
+    mov byte [es:di + 29], 0      ; fb_tipo
+    mov byte [es:di + 30], 0      ; vermelho_pos
+    mov byte [es:di + 31], 0      ; vermelho_tamanho
+    mov byte [es:di + 32], 0      ; verde_pos
+    mov byte [es:di + 33], 0      ; verde_tamanho
+    mov byte [es:di + 34], 0      ; azul_pos
+    mov byte [es:di + 35], 0      ; azul_tamanho
+    mov dword [es:di + 36], 0     ; fb_tamanho_bytes
 
     ; Carregar GDT e entrar em modo protegido e depois long mode
     mov si, mensagem_iniciando_modo64
     call imprimir_texto_16
+
+    ; Configurar framebuffer VBE (real mode)
+    call configurar_framebuffer_vbe
 
     cli
     lgdt [gdt_descritor]
@@ -436,6 +454,172 @@ BITS 16
     ret
 
 ; ------------------------------------------------------------
+; configurar_framebuffer_vbe
+; Tenta configurar framebuffer linear via VBE (real mode)
+; Preenche campos de framebuffer em 0x9000
+; ------------------------------------------------------------
+configurar_framebuffer_vbe:
+    pushad
+    push ds
+    push es
+
+    ; Obter ponteiro da fonte VGA 8x16 e salvar no boot info
+    push ds
+    push es
+    push bp
+    mov ax, 0x1130
+    mov bh, 0x06          ; 8x16
+    int 0x10              ; retorna ES:BP, CX=bytes/char
+    mov ax, es
+    mov dx, bp
+    pop bp
+    pop es
+    pop ds
+    push ax
+    push dx
+    push cx
+    xor ax, ax
+    mov es, ax
+    mov di, ENDERECO_INFO_INICIALIZACAO
+    pop cx
+    pop dx
+    pop ax
+    mov [es:di + 38], ax      ; font_seg
+    mov [es:di + 40], dx      ; font_off
+    mov word [es:di + 42], 16 ; bytes por caractere (8x16)
+
+    push cs
+    pop ds
+
+    ; Tentar modos em ordem de preferência
+    mov si, vbe_modos_tentativa
+.tentar_modo:
+    mov cx, [cs:si]
+    cmp cx, 0xFFFF
+    je .falha
+    mov [cs:vbe_modo_escolhido], cx
+    call vbe_tentar_modo
+    jnc .sucesso
+    add si, 2
+    jmp .tentar_modo
+
+.sucesso:
+    pop es
+    pop ds
+    popad
+    ret
+
+.falha:
+    ; framebuffer indisponível (campos já zerados)
+    pop es
+    pop ds
+    popad
+    ret
+
+; ------------------------------------------------------------
+; vbe_tentar_modo
+; Entrada: CX = modo VBE
+; Saída: CF=0 se configurado
+; ------------------------------------------------------------
+vbe_tentar_modo:
+    pushad
+    push es
+    push ds
+
+    push cs
+    pop ds
+    xor ax, ax
+    mov es, ax
+    mov di, 0x7600              ; buffer de info de modo
+    mov ax, 0x4F01
+    int 0x10
+    cmp ax, 0x004F
+    jne .nao
+
+    ; validar atributos: bit 7 (linear framebuffer)
+    mov ax, [es:di + 0]
+    test ax, 0x0080
+    jz .nao
+    ; memory model = 6 (direct color)
+    mov al, [es:di + 27]
+    cmp al, 6
+    jne .nao
+    ; bpp = 32 ou 24
+    mov al, [es:di + 25]
+    cmp al, 32
+    je .bpp_ok
+    cmp al, 24
+    je .bpp_ok
+    jmp .nao
+.bpp_ok:
+    ; largura/altura razoáveis
+    mov ax, [es:di + 18]
+    cmp ax, 640
+    jb .nao
+    mov ax, [es:di + 20]
+    cmp ax, 480
+    jb .nao
+
+    ; NÃO definir modo aqui (só consultar info). O modo gráfico será ativado pelo comando mailos.
+    ; preencher boot info
+    mov ax, 0
+    mov ds, ax
+    mov si, ENDERECO_INFO_INICIALIZACAO
+
+    mov word [ds:si + 10], 1          ; fb_flags disponível
+
+    mov eax, [es:di + 40]             ; phys_base_ptr
+    mov [ds:si + 12], eax
+
+    movzx eax, word [es:di + 16]      ; pitch
+    mov [ds:si + 16], eax
+
+    movzx eax, word [es:di + 18]      ; largura
+    mov [ds:si + 20], eax
+
+    movzx eax, word [es:di + 20]      ; altura
+    mov [ds:si + 24], eax
+
+    mov al, [es:di + 25]              ; bpp
+    mov [ds:si + 28], al
+    mov byte [ds:si + 29], 1          ; tipo = RGB direto
+
+    mov al, [es:di + 32]              ; red pos
+    mov [ds:si + 30], al
+    mov al, [es:di + 31]              ; red size
+    mov [ds:si + 31], al
+    mov al, [es:di + 34]              ; green pos
+    mov [ds:si + 32], al
+    mov al, [es:di + 33]              ; green size
+    mov [ds:si + 33], al
+    mov al, [es:di + 36]              ; blue pos
+    mov [ds:si + 34], al
+    mov al, [es:di + 35]              ; blue size
+    mov [ds:si + 35], al
+
+    ; tamanho = pitch * altura
+    movzx eax, word [es:di + 16]
+    movzx edx, word [es:di + 20]
+    mul edx
+    mov [ds:si + 36], eax
+
+    pop ds
+    pop es
+    popad
+    clc
+    ret
+
+.nao:
+    pop ds
+    pop es
+    popad
+    stc
+    ret
+
+vbe_modos_tentativa:
+    dw 0x0115, 0x0118, 0x0112, 0xFFFF
+
+; ------------------------------------------------------------
 ; Erros
 ; ------------------------------------------------------------
 erro_disco:
@@ -472,10 +656,10 @@ modo_protegido_32:
     mov gs, ax
     mov esp, 0x0009F000
 
-    ; Limpar tabelas de paginação (16 KB em 0x1000)
+    ; Limpar tabelas de paginação (24 KB em 0x1000..0x6FFF: PML4,PDPT,PD0,PD1,PD2,PD3)
     mov edi, 0x00001000
     xor eax, eax
-    mov ecx, 4096            ; 16KB / 4
+    mov ecx, 6144            ; 24KB / 4
     rep stosd
 
     ; PML4[0] -> PDPT
@@ -483,18 +667,84 @@ modo_protegido_32:
     mov eax, 0x00002007      ; presente + escrita + usuario (controle real no PDE)
     mov [edi], eax
 
-    ; PDPT[0] -> PD
+    ; PDPT[0] -> PD0 (0x3000)
     mov edi, 0x00002000
-    mov eax, 0x00003007      ; presente + escrita + usuario (controle real no PDE)
+    mov eax, 0x00003007
     mov [edi], eax
+    ; PDPT[1] -> PD1 (0x4000)
+    mov eax, 0x00004007
+    mov [edi + 8], eax
+    ; PDPT[2] -> PD2 (0x5000)
+    mov eax, 0x00005007
+    mov [edi + 16], eax
+    ; PDPT[3] -> PD3 (0x6000)
+    mov eax, 0x00006007
+    mov [edi + 24], eax
 
-    ; PD[0] e PD[1] -> páginas de 2MB (identity map primeiros 4MB)
+    ; PD0[0] e PD0[1] -> páginas de 2MB (identity map primeiros 4MB)
     mov edi, 0x00003000
     mov eax, 0x00000083      ; presente + escrita + página 2MB
     mov [edi], eax           ; 0x00000000 - 0x001FFFFF
     mov eax, 0x00200083
     mov [edi + 8], eax       ; 0x00200000 - 0x003FFFFF
 
+    ; Mapear framebuffer (identity map) se disponível
+    mov eax, [ENDERECO_INFO_INICIALIZACAO + 12] ; fb_endereco
+    cmp eax, 0
+    je .sem_fb_map
+    movzx ebx, word [ENDERECO_INFO_INICIALIZACAO + 10]
+    test bx, 1
+    jz .sem_fb_map
+
+    mov [fb_map_endereco], eax
+    mov ecx, eax
+    and ecx, 0xFFE00000      ; base 2MB
+    mov [fb_map_base], ecx
+    mov edx, [ENDERECO_INFO_INICIALIZACAO + 36] ; fb_tamanho_bytes
+    mov esi, eax
+    sub esi, ecx             ; offset dentro da página 2MB
+    add edx, esi
+    add edx, 0x1FFFFF
+    shr edx, 21              ; número de páginas de 2MB
+    cmp edx, 0
+    jne .fb_paginas_ok
+    mov edx, 1
+.fb_paginas_ok:
+    cmp edx, 32
+    jbe .fb_paginas_limite
+    mov edx, 32
+.fb_paginas_limite:
+    mov [fb_map_paginas], edx
+
+.fb_map_loop:
+    mov edx, [fb_map_paginas]
+    cmp edx, 0
+    je .sem_fb_map
+    mov ecx, [fb_map_base]
+    ; pdpt_idx = (base >> 30) & 3
+    mov eax, ecx
+    shr eax, 30
+    and eax, 3
+    ; pd_idx = (base >> 21) & 511
+    mov ebx, ecx
+    shr ebx, 21
+    and ebx, 511
+    ; endereço da tabela PD = 0x3000 + pdpt_idx*0x1000
+    mov esi, eax
+    shl esi, 12
+    add esi, 0x00003000
+    ; entrada = PD + pd_idx*8
+    shl ebx, 3
+    add esi, ebx
+    mov edi, ecx
+    or edi, 0x00000087       ; presente + escrita + user + 2MB
+    mov [esi], edi
+    ; próximo
+    add dword [fb_map_base], 0x00200000
+    dec dword [fb_map_paginas]
+    jmp .fb_map_loop
+
+.sem_fb_map:
     ; Carregar CR3 com PML4
     mov eax, 0x00001000
     mov cr3, eax
@@ -551,6 +801,10 @@ destino_alto:       dd 0
 setores_arquivo:    dd 0
 tamanho_nome_alvo:  dw 0
 salvar_sp:          dw 0
+fb_map_endereco:    dd 0
+fb_map_base:        dd 0
+fb_map_paginas:     dd 0
+vbe_modo_escolhido: dw 0
 
 nome_nucleo:        db 'NUCLEO.;1'
 nome_nucleo_fim:
@@ -591,4 +845,4 @@ gdt_descritor:
     dd gdt_inicio
 
 ; Preenchimento para 2048 bytes (tamanho do setor ISO)
-times 2048 - ($ - $$) db 0
+times 4096 - ($ - $$) db 0

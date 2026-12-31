@@ -4,7 +4,7 @@
 
 ## Versão
 
-**MailOS Beta v0.1 (compilação 0.1.2026)**
+**MailOS Beta v0.1 (compilação 0.2.2026)**
 
 ## Sobre o projeto
 
@@ -17,6 +17,7 @@ Nesta primeira versão, o sistema já inicia e mostra um terminal básico na tel
 - Inicialização do sistema
 - Tela de início do MailOS
 - Terminal simples para digitação
+- Comando `mailos` para abrir a interface gráfica (binário separado) e voltar ao terminal com `ESC`
 
 ## Objetivo
 

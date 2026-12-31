@@ -14,6 +14,19 @@ nome_pasta_programas: db 'PROGRAMAS'
 nome_pasta_programas_fim:
 tamanho_nome_pasta_programas: dq nome_pasta_programas_fim - nome_pasta_programas
 
+nome_interface: db 'INTERFACE.;1'
+nome_interface_fim:
+tamanho_nome_interface: dq nome_interface_fim - nome_interface
+
+nome_pasta_interface: db 'INTERFACE'
+nome_pasta_interface_fim:
+tamanho_nome_pasta_interface: dq nome_pasta_interface_fim - nome_pasta_interface
+
+lba_interface: dd 0
+tamanho_interface: dd 0
+lba_pasta_interface: dd 0
+tamanho_pasta_interface_dir: dd 0
+
 lba_raiz_kernel:     dd 0
 tamanho_raiz_kernel: dd 0
 lba_terminal:        dd 0
@@ -291,6 +304,9 @@ iniciar_terminal_usuario:
     ; PD está em 0x3000, entrada 1 cobre 0x00200000-0x003FFFFF
     mov rax, 0x00200087          ; presente + escrita + user + 2MB
     mov [0x00003008], rax
+    ; Tornar a região 4MB-6MB acessível ao usuário (para programas como interface)
+    mov rax, 0x00400087
+    mov [0x00003010], rax
 
     ; Recarregar CR3 para aplicar alteração
     mov rax, cr3
@@ -316,4 +332,186 @@ iniciar_terminal_usuario:
     push rbx                             ; RFLAGS
     push qword SELETOR_CODIGO_USUARIO   ; CS
     push qword ENDERECO_CARREGAMENTO_TERMINAL ; RIP
+    iretq
+
+; ------------------------------------------------------------
+; carregar_interface_da_iso
+; Carrega /interface/INTERFACE para 0x00400000
+; Saída: CF=0 ok
+; ------------------------------------------------------------
+ENDERECO_CARREGAMENTO_INTERFACE equ 0x00400000
+
+carregar_interface_da_iso:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+
+    ; Ler diretório raiz em buffer
+    mov eax, [lba_raiz_kernel]
+    mov ecx, [tamanho_raiz_kernel]
+    add ecx, 2047
+    shr ecx, 11
+    cmp ecx, 0
+    jne .setores_ok_if
+    mov ecx, 1
+.setores_ok_if:
+    cmp ecx, 16
+    jbe .setores_limite_ok_if
+    mov ecx, 16
+.setores_limite_ok_if:
+    mov rdi, ENDERECO_BUFFER_DISCO
+.ler_dir_if:
+    cmp ecx, 0
+    je .dir_lido_if
+    call atapi_ler_setor_2048
+    jc .erro
+    add eax, 1
+    add rdi, TAMANHO_SETOR_ISO
+    dec ecx
+    jmp .ler_dir_if
+
+.dir_lido_if:
+    ; Procurar pasta INTERFACE no diretório raiz
+    mov rsi, ENDERECO_BUFFER_DISCO
+    mov ecx, [tamanho_raiz_kernel]
+    mov rax, nome_pasta_interface
+    mov [nome_alvo_ptr], rax
+    mov rax, [tamanho_nome_pasta_interface]
+    mov [nome_alvo_tamanho], rax
+    call iso_procurar_entrada
+    jc .nao
+
+    mov [lba_pasta_interface], eax
+    mov [tamanho_pasta_interface_dir], ebx
+
+    ; Ler diretório INTERFACE
+    mov eax, [lba_pasta_interface]
+    mov ecx, [tamanho_pasta_interface_dir]
+    add ecx, 2047
+    shr ecx, 11
+    cmp ecx, 0
+    jne .setores_prog_ok_if
+    mov ecx, 1
+.setores_prog_ok_if:
+    cmp ecx, 16
+    jbe .setores_prog_limite_ok_if
+    mov ecx, 16
+.setores_prog_limite_ok_if:
+    mov rdi, ENDERECO_BUFFER_DISCO
+.ler_dir_prog_if:
+    cmp ecx, 0
+    je .dir_prog_lido_if
+    call atapi_ler_setor_2048
+    jc .erro
+    add eax, 1
+    add rdi, TAMANHO_SETOR_ISO
+    dec ecx
+    jmp .ler_dir_prog_if
+
+.dir_prog_lido_if:
+    ; Procurar INTERFACE.;1
+    mov rsi, ENDERECO_BUFFER_DISCO
+    mov ecx, [tamanho_pasta_interface_dir]
+    mov rax, nome_interface
+    mov [nome_alvo_ptr], rax
+    mov rax, [tamanho_nome_interface]
+    mov [nome_alvo_tamanho], rax
+    call iso_procurar_entrada
+    jc .nao
+
+    mov [lba_interface], eax
+    mov [tamanho_interface], ebx
+
+    mov eax, [lba_interface]
+    mov ebx, [tamanho_interface]
+    mov rdi, ENDERECO_CARREGAMENTO_INTERFACE
+    call iso_carregar_arquivo
+    clc
+    jmp .fim
+
+.nao:
+.erro:
+    stc
+.fim:
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; executar_interface
+; Carrega e salta para a interface em ring 3 (0x00400000)
+; Em caso de erro, retorna com CF=1
+; ------------------------------------------------------------
+executar_interface:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+
+    call carregar_interface_da_iso
+    jc .erro
+
+    ; garantir mapeamento user
+    or qword [0x00001000], 0x00000004
+    or qword [0x00002000], 0x00000004
+    mov rax, 0x00200087
+    mov [0x00003008], rax
+    mov rax, 0x00400087
+    mov [0x00003010], rax
+    mov rax, cr3
+    mov cr3, rax
+
+    ; pular para interface em ring 3
+    push qword SELETOR_DADOS_USUARIO
+    push qword PILHA_USUARIO_TOPO
+    pushfq
+    pop rbx
+    or rbx, 0x200
+    push rbx
+    push qword SELETOR_CODIGO_USUARIO
+    push qword ENDERECO_CARREGAMENTO_INTERFACE
+    iretq
+
+.erro:
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    stc
+    ret
+
+; ------------------------------------------------------------
+; retornar_para_terminal
+; Retorna ao terminal (reinicia entrada do terminal em ring 3)
+; ------------------------------------------------------------
+retornar_para_terminal:
+    ; garantir mapeamento user
+    or qword [0x00001000], 0x00000004
+    or qword [0x00002000], 0x00000004
+    mov rax, 0x00200087
+    mov [0x00003008], rax
+    mov rax, 0x00400087
+    mov [0x00003010], rax
+    mov rax, cr3
+    mov cr3, rax
+
+    push qword SELETOR_DADOS_USUARIO
+    push qword PILHA_USUARIO_TOPO
+    pushfq
+    pop rbx
+    or rbx, 0x200
+    push rbx
+    push qword SELETOR_CODIGO_USUARIO
+    push qword ENDERECO_CARREGAMENTO_TERMINAL
     iretq

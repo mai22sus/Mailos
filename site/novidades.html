@@ -41,10 +41,28 @@
         <div class="noticia">
           <div class="noticia-data">2026</div>
           <div class="noticia-corpo">
+            <h3>MailOS Beta v0.1 (compilação 0.2.2026)</h3>
+            <p>O que mudou no sistema:</p>
+            <ul class="lista-simples">
+              <li>Atualização da identificação de versão/compilação para 0.2.2026.</li>
+              <li>Adicionado o comando <code>mailos</code> no terminal.</li>
+              <li>Ao executar <code>mailos</code>, o núcleo carrega a interface gráfica separada (<code>interface/INTERFACE</code>) em modo usuário; a interface desenha no framebuffer e <code>ESC</code> volta ao terminal.</li>
+              <li>Ambiente gráfico separado do terminal (binários e código independentes).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="noticia">
+          <div class="noticia-data">2026</div>
+          <div class="noticia-corpo">
             <h3>MailOS Beta v0.1 (compilação 0.1.2026)</h3>
-            <p>
-              Primeira versão beta do MailOS, com inicialização do sistema e terminal básico na tela.
-            </p>
+            <p>O que mudou no sistema:</p>
+            <ul class="lista-simples">
+              <li>Inicialização do sistema por BIOS tradicional (El Torito), sem emulação.</li>
+              <li>Carregamento do núcleo e entrada em modo longo (x86_64).</li>
+              <li>Tela inicial do MailOS.</li>
+              <li>Terminal básico independente em modo usuário, com entrada por teclado.</li>
+            </ul>
           </div>
         </div>
       </section>
@@ -53,14 +71,14 @@
     <aside class="lateral">
       <div class="caixa">
         <h3>Versão atual</h3>
-        <p><strong>Beta v0.1</strong><br>Compilação 0.1.2026</p>
+        <p><strong>Beta v0.1</strong><br>Compilação 0.2.2026</p>
       </div>
     </aside>
   </div>
 
   <footer class="rodape">
     <div class="container rodape-conteudo">
-      <p>MailOS Beta v0.1 (compilação 0.1.2026)</p>
+      <p>MailOS Beta v0.1 (compilação 0.2.2026)</p>
       <p>Projeto independente em desenvolvimento.</p>
     </div>
   </footer>

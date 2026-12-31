@@ -2,7 +2,7 @@
 set -u
 
 # ============================================================
-# MailOS Beta v0.1 compilação 0.1.2026
+# MailOS Beta v0.1 compilação 0.2.2026
 # Script de compilação automatizada
 # ============================================================
 
@@ -34,6 +34,7 @@ limpar_pasta_iso() {
     mkdir -p "$DIRETORIO_SAIDA"
     mkdir -p "$DIRETORIO_SAIDA/inicializacao"
     mkdir -p "$DIRETORIO_SAIDA/programas"
+    mkdir -p "$DIRETORIO_SAIDA/interface"
 }
 
 compilar_componente() {
@@ -74,7 +75,7 @@ gerar_iso() {
             -V "MAILOS" \
             -b inicializacao/CARREGADOR \
             -no-emul-boot \
-            -boot-load-size 4 \
+            -boot-load-size 8 \
             -boot-info-table \
             -o "$CAMINHO_ISO" \
             "$DIRETORIO_SAIDA"
@@ -90,7 +91,7 @@ gerar_iso() {
             -V "MAILOS" \
             -b inicializacao/CARREGADOR \
             -no-emul-boot \
-            -boot-load-size 4 \
+            -boot-load-size 8 \
             -boot-info-table \
             -o "$CAMINHO_ISO" \
             "$DIRETORIO_SAIDA"
@@ -106,7 +107,7 @@ gerar_iso() {
             -V "MAILOS" \
             -b inicializacao/CARREGADOR \
             -no-emul-boot \
-            -boot-load-size 4 \
+            -boot-load-size 8 \
             -boot-info-table \
             -o "$CAMINHO_ISO" \
             "$DIRETORIO_SAIDA"
@@ -127,7 +128,7 @@ gerar_iso() {
 }
 
 principal() {
-    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.1.2026..."
+    mensagem "Iniciando compilação do MailOS Beta v0.1 compilação 0.2.2026..."
     mensagem "Diretório do projeto: $RAIZ_PROJETO"
 
     verificar_ferramenta nasm
@@ -137,6 +138,7 @@ principal() {
     compilar_componente "carregador de inicialização" "$RAIZ_PROJETO/carregador/carregador.asm" "$DIRETORIO_SAIDA/inicializacao/CARREGADOR"
     compilar_componente "núcleo híbrido" "$RAIZ_PROJETO/nucleo/nucleo.asm" "$DIRETORIO_SAIDA/NUCLEO"
     compilar_componente "terminal" "$RAIZ_PROJETO/terminal/terminal.asm" "$DIRETORIO_SAIDA/programas/TERMINAL"
+    compilar_componente "interface gráfica" "$RAIZ_PROJETO/interface/interface.asm" "$DIRETORIO_SAIDA/interface/INTERFACE"
 
     gerar_iso
 
