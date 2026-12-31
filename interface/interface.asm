@@ -51,6 +51,12 @@ inicio_interface:
     mov edi, COR_FUNDO_INTERFACE
     call desenho_preencher_tela
 
+    ; Desenhar barra de tarefas (estilo Win95) na parte inferior
+    call barra_tarefas_desenhar
+
+    ; Inicializar e desenhar relógio (canto inferior direito)
+    call relogio_inicializar
+
     ; Inicializar mouse PS/2
     call mouse_inicializar
 
@@ -71,10 +77,14 @@ inicio_interface:
 
     ; Se houve movimento/alteração, atualizar cursor
     cmp byte [mouse_alterado], 0
-    je .verificar_tecla
+    je .atualizar_relogio
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
+
+.atualizar_relogio:
+    ; Atualizar relógio (HH:MM) quando minuto mudar
+    call relogio_atualizar
 
 .verificar_tecla:
     ; Verificar tecla sem bloquear
@@ -104,9 +114,13 @@ inicio_interface:
 
 %include "interface/cores.asm"
 %include "interface/desenho.asm"
+%include "interface/font.asm"
+%include "interface/text.asm"
 %include "interface/teclado.asm"
 %include "interface/mouse.asm"
 %include "interface/cursor.asm"
+%include "interface/barra_tarefas.asm"
+%include "interface/relogio.asm"
 %include "interface/jpg_decodificar.asm"
 %include "interface/jpg_leitor.asm"
 %include "interface/jpg_huffman.asm"
