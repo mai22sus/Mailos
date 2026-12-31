@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.1 compilação 0.5.2026
+; MailOS Beta v0.2 compilação 0.6.2026
 ; Terminal independente (usuário, ring 3)
 ; Arquivo: terminal/terminal.asm
 ; Comunica-se com o núcleo exclusivamente por chamadas de sistema (int 0x80).
@@ -167,7 +167,7 @@ comparar_string:
 ; ------------------------------------------------------------
 mensagem_boas_vindas:
     db '========================================', 10
-    db ' MailOS Beta v0.1 compilacao 0.5.2026', 10
+    db ' MailOS Beta v0.2 compilacao 0.6.2026', 10
     db '========================================', 10
     db 'digite "mailos" para iniciar o sistema', 10, 10
 mensagem_boas_vindas_fim:

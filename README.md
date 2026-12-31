@@ -4,7 +4,7 @@
 
 ## Versão
 
-**MailOS Beta v0.1 (compilação 0.5.2026)**
+**MailOS Beta v0.2 (compilação 0.6.2026)**
 
 ## Sobre o projeto
 
@@ -20,7 +20,10 @@ Nesta primeira versão, o sistema já inicia e mostra um terminal básico na tel
 - Comando `mailos` para abrir a interface gráfica (binário separado) e voltar ao terminal com `ESC`
 - Mouse PS/2 na interface gráfica (cursor clássico), com driver no núcleo e acesso por chamadas de sistema
 - Decodificador JPEG baseline nativo (Assembly) e exibição do `logo.jpg` ao iniciar a interface
-- Barra de tarefas estilo Windows 95 na parte inferior da interface (visual clássico, vazia)
+- Barra de tarefas estilo Windows 95 na parte inferior da interface
+- Botão Iniciar e Menu Iniciar (estilo clássico) na barra de tarefas
+- Sistema base de janelas gráficas (estilo Windows 95) em Assembly
+- Janela de confirmação de saída ao pressionar `ESC` (Sim/Não/X), modal e com escurecimento do fundo
 - Fonte 8x16 própria (estilo MS Sans Serif, recriada em bitmap) para textos da interface gráfica
 - Relógio digital real (`HH:MM`) no canto inferior direito da barra de tarefas, lido do RTC CMOS
 

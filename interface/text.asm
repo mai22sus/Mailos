@@ -191,7 +191,7 @@ texto_desenhar_char:
 ;   RSI = ponteiro para string
 ;   RDX = tamanho (bytes)
 ;   EDI = x
-;   ESI = y
+;   R9D = y
 ;   EBX = cor do texto (0x00RRGGBB)
 ;   ECX = cor de fundo (0xFFFFFFFF = transparente)
 ; Saída:
@@ -213,11 +213,11 @@ texto_desenhar_string:
     push r15
 
     mov r8, rsi             ; ptr
-    mov r9, rdx             ; len
     mov r10d, edi           ; x
-    mov r11d, esi           ; y
+    mov r11d, r9d           ; y
     mov r12d, ebx           ; fg
     mov r13d, ecx           ; bg
+    mov r9, rdx             ; len
     xor r14d, r14d          ; i
     xor r15d, r15d          ; total
 
@@ -270,7 +270,7 @@ texto_desenhar_string:
 ; Entrada:
 ;   RSI = ponteiro para string terminada em 0
 ;   EDI = x
-;   ESI = y
+;   R9D = y
 ;   EBX = cor do texto
 ;   ECX = cor de fundo (0xFFFFFFFF = transparente)
 ; Saída:

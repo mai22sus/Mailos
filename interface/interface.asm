@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.1
+; MailOS Beta v0.2 compilação 0.6.2026
 ; Interface gráfica independente (usuário, ring 3)
 ; Arquivo: interface/interface.asm
 ; Ambiente gráfico com mouse PS/2 (polling) e cursor estilo Win95.
@@ -40,6 +40,8 @@ inicio_interface:
 
     ; Carregar e exibir logo.jpg (imagens/logo.jpg) por 3 segundos
     call jpg_carregar_e_mostrar_logo
+    ; Capturar miniatura do logo (centro da tela) para o botão Iniciar
+    call iniciar_capturar_logo
     ; Mesmo em erro, segue para a interface
     call jpg_delay_3s
 
@@ -54,8 +56,14 @@ inicio_interface:
     ; Desenhar barra de tarefas (estilo Win95) na parte inferior
     call barra_tarefas_desenhar
 
+    ; Desenhar botão Iniciar (canto inferior esquerdo)
+    call iniciar_botao_desenhar
+
     ; Inicializar e desenhar relógio (canto inferior direito)
     call relogio_inicializar
+
+    ; Inicializar sistema de janelas
+    call janelas_inicializar
 
     ; Inicializar mouse PS/2
     call mouse_inicializar
@@ -77,10 +85,59 @@ inicio_interface:
 
     ; Se houve movimento/alteração, atualizar cursor
     cmp byte [mouse_alterado], 0
-    je .atualizar_relogio
+    je .processar_janela
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
+
+.processar_janela:
+    ; Se janela de saída aberta, processar mouse da janela
+    mov eax, JANELA_TIPO_SAIDA
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .processar_iniciar
+
+    ; manter estado do iniciar sincronizado (evita clique falso ao fechar janela)
+    mov al, [mouse_botoes]
+    and al, 1
+    mov [iniciar_mouse_antes], al
+
+    ; só processar se houve alteração do mouse (evita flicker)
+    cmp byte [mouse_alterado], 0
+    je .atualizar_relogio
+
+    call app_saida_processar_mouse
+    ; AL=1 redraw/consumiu, AH=acao (0 nada,1 sair,2 fechar/cancelar)
+    cmp ah, 1
+    je .sair_interface
+    cmp ah, 2
+    je .fechar_saida
+    cmp al, 1
+    jne .atualizar_relogio
+    ; redraw modal (mantém escurecimento e janela nítida)
+    call cursor_ocultar
+    call app_saida_redesenhar_modal
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .atualizar_relogio
+
+.fechar_saida:
+    mov eax, JANELA_TIPO_SAIDA
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .atualizar_relogio
+    call janela_fechar
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .atualizar_relogio
+
+.processar_iniciar:
+    ; Processar clique/interação do botão Iniciar e menu
+    call iniciar_processar_mouse
 
 .atualizar_relogio:
     ; Atualizar relógio (HH:MM) quando minuto mudar
@@ -98,6 +155,31 @@ inicio_interface:
     cmp al, 27
     jne .loop_principal
 
+    ; ESC: se janela de saída aberta, cancelar; senão abrir confirmação
+    mov eax, JANELA_TIPO_SAIDA
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    jne .esc_cancelar_saida
+
+    ; abrir janela de confirmação (modal, com escurecimento)
+    call app_saida_abrir
+    call cursor_ocultar
+    call app_saida_redesenhar_modal
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .loop_principal
+
+.esc_cancelar_saida:
+    call janela_fechar
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .loop_principal
+
+.sair_interface:
     ; ESC: sair
     call cursor_ocultar
     call mouse_finalizar
@@ -121,6 +203,11 @@ inicio_interface:
 %include "interface/cursor.asm"
 %include "interface/barra_tarefas.asm"
 %include "interface/relogio.asm"
+%include "interface/iniciar.asm"
+%include "interface/fonte_vertical.asm"
+%include "interface/menu_iniciar.asm"
+%include "interface/janelas.asm"
+%include "interface/app_saida.asm"
 %include "interface/jpg_decodificar.asm"
 %include "interface/jpg_leitor.asm"
 %include "interface/jpg_huffman.asm"

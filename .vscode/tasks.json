@@ -4,7 +4,7 @@
     {
       "label": "Compilar e executar MailOS no QEMU",
       "type": "shell",
-      "command": "bash ./compilar.sh && qemu-system-x86_64 -cdrom ./MailOS.iso -m 64M -name \"MailOS Beta v0.1\"",
+      "command": "bash ./compilar.sh && qemu-system-x86_64 -cdrom ./MailOS.iso -m 64M -name \"MailOS Beta v0.2\"",
       "options": {
         "cwd": "${workspaceFolder}"
       },
