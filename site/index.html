@@ -51,7 +51,8 @@
         <p>
           A base de hardware foi modernizada (100% Assembly): detecção E820/PCI, camada modular
           de drivers/dispositivos, timer PIT, abstração de storage (ATA PIO + fallback AHCI mínimo)
-          e base de rede e1000 melhorada (com QEMU em rede e origem de pacotes preparada para o GitHub Releases).
+          e rede e1000. O núcleo também já inclui base de pilha <strong>TCP/IP + TLS/HTTPS</strong>
+          (ARP/IPv4/ICMP/UDP/TCP, HTTP, TLS com SNI/handshake e criptografia base RSA/ECDHE), em evolução.
         </p>
         <div class="acoes">
           <a class="botao botao-principal" href="download.html">Baixar ISO</a>
@@ -72,7 +73,7 @@
     <aside class="lateral">
       <div class="caixa">
         <h3>Versão atual</h3>
-        <p><strong>Beta v0.3</strong><br>Compilação 0.13.2027</p>
+        <p><strong>Beta v0.3</strong><br>Compilação 0.14.2027</p>
         <p><a class="link-destaque" href="../MailOS.iso">MailOS.iso</a></p>
       </div>
 
@@ -90,7 +91,7 @@
 
   <footer class="rodape">
     <div class="container rodape-conteudo">
-      <p>MailOS Beta v0.3 (compilação 0.13.2027)</p>
+      <p>MailOS Beta v0.3 (compilação 0.14.2027)</p>
       <p>Projeto independente em desenvolvimento.</p>
     </div>
   </footer>

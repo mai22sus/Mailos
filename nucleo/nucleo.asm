@@ -66,6 +66,10 @@ inicio_nucleo:
     ; Inicializar rede (base)
     call rede_inicializar
 
+    ; Inicializar pilha TCP/IP + TLS/HTTPS (base)
+    call tcpip_inicializar
+    call tls_https_inicializar
+
     ; Inicializar UltraSA (sistema de arquivos)
     call ultrasa_inicializar
     call storage_diagnostico_boot
@@ -130,4 +134,10 @@ mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
 %include "nucleo/carregador_terminal.asm"
 %include "nucleo/ahci.asm"
 %include "nucleo/rede.asm"
+%include "nucleo/tcpip.asm"
+%include "nucleo/crypto.asm"
+%include "nucleo/aes.asm"
+%include "nucleo/x509.asm"
+%include "nucleo/rsa_ecc.asm"
+%include "nucleo/tls_https.asm"
 %include "nucleo/ultrasa.asm"
