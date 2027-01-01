@@ -6,7 +6,7 @@
 
 ## Versão atual
 
-**MailOS Beta v0.3 (compilação 0.12.2027)**
+**MailOS Beta v0.3 (compilação 0.13.2027)**
 
 ## Sobre o projeto
 

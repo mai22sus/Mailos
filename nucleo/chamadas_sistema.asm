@@ -60,6 +60,7 @@ SYS_MEMORIA_INFO        equ 38
 SYS_REDE_INFO           equ 39
 SYS_REDE_ENVIAR         equ 40
 SYS_REDE_RECEBER        equ 41
+SYS_PACOTES_ORIGEM_URL  equ 42
 
 chamadas_sistema_inicializar:
     ret
@@ -173,6 +174,8 @@ isr_syscall_80:
     je .sys_rede_enviar
     cmp rax, SYS_REDE_RECEBER
     je .sys_rede_receber
+    cmp rax, SYS_PACOTES_ORIGEM_URL
+    je .sys_pacotes_origem_url
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -638,6 +641,11 @@ isr_syscall_80:
     ; RBX=buffer, RCX=max
     mov rdi, rbx
     call rede_receber_frame
+    jmp .retorno
+
+.sys_pacotes_origem_url:
+    ; RBX=buffer, RCX=tam
+    call rede_obter_origem_pacotes
     jmp .retorno
 
 .sys_desligar:

@@ -30,6 +30,9 @@ E1000_RCTL_BAM      equ (1 << 15)
 E1000_RCTL_SECRC    equ (1 << 26)
 E1000_TCTL_EN       equ (1 << 1)
 E1000_TCTL_PSP      equ (1 << 3)
+E1000_CTRL_SLU       equ (1 << 6)
+E1000_STATUS_LU      equ (1 << 1)
+E1000_REG_MTA        equ 0x5200
 
 rede_presente:       db 0
 rede_driver:         db 0      ; 1=e1000, 2=rtl8139
@@ -41,6 +44,9 @@ rede_rx_bufs:        dq 0
 rede_tx_bufs:        dq 0
 rede_rx_cur:         dd 0
 rede_tx_cur:         dd 0
+rede_rx_count:       dd 0
+rede_tx_count:       dd 0
+rede_status_link:    db 0
 
 msg_rede_init:       db 'MailOS Nucleo: inicializando rede...', 10, 0
 msg_rede_e1000:      db 'MailOS Nucleo: e1000 detectado.', 10, 0
@@ -116,6 +122,42 @@ e1000_mmio_write32:
     ret
 
 ; ------------------------------------------------------------
+; e1000_eerd_read
+; ECX=addr -> EAX=data16 (CF=1 falha)
+; ------------------------------------------------------------
+e1000_eerd_read:
+    push rbx
+    push rcx
+    push rdx
+    push rdi
+    mov ebx, ecx
+    mov edi, E1000_REG_EERD
+    mov eax, ebx
+    shl eax, 8
+    or eax, 1               ; start
+    call e1000_mmio_write32
+    mov edx, 100000
+.erd_wait:
+    mov edi, E1000_REG_EERD
+    call e1000_mmio_read32
+    test eax, (1 << 4)      ; done
+    jnz .erd_ok
+    dec edx
+    jnz .erd_wait
+    stc
+    jmp .erd_out
+.erd_ok:
+    shr eax, 16
+    and eax, 0xFFFF
+    clc
+.erd_out:
+    pop rdi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+; ------------------------------------------------------------
 ; rede_e1000_inicializar
 ; ------------------------------------------------------------
 rede_e1000_inicializar:
@@ -183,16 +225,46 @@ rede_e1000_inicializar:
     or eax, (1 << 26)
     mov edi, E1000_REG_CTRL
     call e1000_mmio_write32
-    ; pequeno delay
-    mov rcx, 100000
+    ; esperar reset limpar
+    mov rcx, 200000
 .delay_rst:
     pause
+    mov edi, E1000_REG_CTRL
+    call e1000_mmio_read32
+    test eax, (1 << 26)
+    jz .rst_ok
     loop .delay_rst
+.rst_ok:
 
-    ; desabilitar interrupções
+    ; desabilitar interrupções e limpar causas pendentes
     mov edi, E1000_REG_IMS
     xor eax, eax
     call e1000_mmio_write32
+    mov edi, E1000_REG_ICR
+    call e1000_mmio_read32
+
+    ; Set Link Up
+    mov edi, E1000_REG_CTRL
+    call e1000_mmio_read32
+    or eax, E1000_CTRL_SLU
+    and eax, ~(1 << 3)      ; clear LRST
+    mov edi, E1000_REG_CTRL
+    call e1000_mmio_write32
+
+    ; limpar MTA (128 dwords)
+    xor ecx, ecx
+.mta_clr:
+    cmp ecx, 128
+    jae .mta_done
+    mov edi, E1000_REG_MTA
+    mov eax, ecx
+    shl eax, 2
+    add edi, eax
+    xor eax, eax
+    call e1000_mmio_write32
+    inc ecx
+    jmp .mta_clr
+.mta_done:
 
     ; ler MAC (RAL/RAH)
     mov edi, E1000_REG_RAL0
@@ -211,7 +283,37 @@ rede_e1000_inicializar:
     shr eax, 8
     mov [rede_mac + 5], al
 
-    ; Se MAC zerado, falha suave (não ativar)
+    ; Se MAC zerado, tenta EEPROM
+    mov al, [rede_mac]
+    or al, [rede_mac+1]
+    or al, [rede_mac+2]
+    or al, [rede_mac+3]
+    or al, [rede_mac+4]
+    or al, [rede_mac+5]
+    cmp al, 0
+    jne .mac_ok
+
+    xor ecx, ecx
+    call e1000_eerd_read
+    jc .mac_fail
+    mov [rede_mac + 0], al
+    shr eax, 8
+    mov [rede_mac + 1], al
+    mov ecx, 1
+    call e1000_eerd_read
+    jc .mac_fail
+    mov [rede_mac + 2], al
+    shr eax, 8
+    mov [rede_mac + 3], al
+    mov ecx, 2
+    call e1000_eerd_read
+    jc .mac_fail
+    mov [rede_mac + 4], al
+    shr eax, 8
+    mov [rede_mac + 5], al
+
+.mac_fail:
+    ; Se MAC ainda zerado, falha suave (não ativar)
     mov al, [rede_mac]
     or al, [rede_mac+1]
     or al, [rede_mac+2]
@@ -220,6 +322,27 @@ rede_e1000_inicializar:
     or al, [rede_mac+5]
     cmp al, 0
     je .fail
+.mac_ok:
+    ; Programar MAC no RAL/RAH
+    movzx eax, byte [rede_mac + 0]
+    movzx ebx, byte [rede_mac + 1]
+    shl ebx, 8
+    or eax, ebx
+    movzx ebx, byte [rede_mac + 2]
+    shl ebx, 16
+    or eax, ebx
+    movzx ebx, byte [rede_mac + 3]
+    shl ebx, 24
+    or eax, ebx
+    mov edi, E1000_REG_RAL0
+    call e1000_mmio_write32
+    movzx eax, byte [rede_mac + 4]
+    movzx ebx, byte [rede_mac + 5]
+    shl ebx, 8
+    or eax, ebx
+    or eax, (1 << 31)       ; AV
+    mov edi, E1000_REG_RAH0
+    call e1000_mmio_write32
 
     ; alocar RX descs (16 * 16 bytes) e TX descs
     mov rcx, 4096
@@ -345,6 +468,16 @@ rede_e1000_inicializar:
     mov eax, E1000_TCTL_EN | E1000_TCTL_PSP | (0x10 << 4) | (0x40 << 12)
     call e1000_mmio_write32
 
+    ; atualizar status do link
+    mov edi, E1000_REG_STATUS
+    call e1000_mmio_read32
+    test eax, E1000_STATUS_LU
+    setne al
+    mov [rede_status_link], al
+
+    mov dword [rede_rx_count], 0
+    mov dword [rede_tx_count], 0
+
     clc
     jmp .out
 .fail:
@@ -377,6 +510,7 @@ rede_obter_info:
     push rdi
     push r8
     push r9
+    push r10
     mov rdi, rbx
     xor r8, r8
     mov r9, rcx
@@ -391,6 +525,28 @@ rede_obter_info:
     mov rsi, msg_rede_drv_e1000
     call .app
 .drv_done:
+    ; link
+    mov rsi, msg_rede_link
+    call .app
+    cmp byte [rede_presente], 1
+    jne .link_down
+    cmp qword [rede_mmio], 0
+    je .link_down
+    push rdi
+    mov edi, E1000_REG_STATUS
+    call e1000_mmio_read32
+    pop rdi
+    test eax, E1000_STATUS_LU
+    jz .link_down
+    mov byte [rede_status_link], 1
+    mov rsi, msg_rede_up
+    call .app
+    jmp .link_done
+.link_down:
+    mov byte [rede_status_link], 0
+    mov rsi, msg_rede_down
+    call .app
+.link_done:
     mov rsi, msg_rede_mac_lbl
     call .app
     ; MAC hex simples
@@ -410,12 +566,25 @@ rede_obter_info:
 .mac_done:
     mov al, 10
     call .ch
+
+    ; contadores RX/TX
+    mov rsi, msg_rede_rx
+    call .app
+    mov eax, [rede_rx_count]
+    call .dec32
+    mov rsi, msg_rede_tx
+    call .app
+    mov eax, [rede_tx_count]
+    call .dec32
+    mov al, 10
+    call .ch
     jmp .done
 .nao:
     mov rsi, msg_rede_nao
     call .app
 .done:
     mov rax, r8
+    pop r10
     pop r9
     pop r8
     pop rdi
@@ -470,12 +639,51 @@ rede_obter_info:
     pop rbx
     pop rax
     ret
+.dec32:
+    ; EAX = valor
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push r10
+    mov ebx, 10
+    xor ecx, ecx
+    cmp eax, 0
+    jne .dloop
+    mov al, '0'
+    call .ch
+    jmp .dout
+.dloop:
+    xor edx, edx
+    div ebx
+    push rdx
+    inc ecx
+    cmp eax, 0
+    jne .dloop
+.dprint:
+    pop rdx
+    mov al, dl
+    add al, '0'
+    call .ch
+    loop .dprint
+.dout:
+    pop r10
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
 
 msg_rede_info:    db 'Rede (MailOS): ', 0
 msg_rede_sim:     db 'ativa', 10, 0
 msg_rede_nao:     db 'nenhum driver ativo', 10, 0
 msg_rede_drv_e1000: db ' Driver: e1000', 10, 0
 msg_rede_mac_lbl: db ' MAC: ', 0
+msg_rede_link:    db ' Link: ', 0
+msg_rede_up:      db 'UP', 0
+msg_rede_down:    db 'DOWN', 0
+msg_rede_rx:      db ' RX: ', 0
+msg_rede_tx:      db ' TX: ', 0
 
 ; ------------------------------------------------------------
 ; rede_enviar_frame
@@ -575,6 +783,7 @@ rede_e1000_enviar_frame:
     loop .wait
     jmp .fail
 .ok:
+    inc dword [rede_tx_count]
     xor rax, rax
     jmp .out
 .fail:
@@ -649,6 +858,7 @@ rede_e1000_receber_frame:
     and eax, 7
     mov [rede_rx_cur], eax
 
+    inc dword [rede_rx_count]
     mov rax, r8
     jmp .out
 .none:
@@ -665,3 +875,40 @@ rede_e1000_receber_frame:
     pop rbx
     ret
 
+
+; ------------------------------------------------------------
+; Origem de pacotes (futuro)
+; ------------------------------------------------------------
+pacotes_origem_url:
+    db 'https://github.com/mai22sus/Mailos/releases', 0
+pacotes_origem_url_fim:
+
+; rede_obter_origem_pacotes
+; RBX=buffer, RCX=tam -> RAX=bytes copiados
+rede_obter_origem_pacotes:
+    push rbx
+    push rcx
+    push rsi
+    push rdi
+    push r8
+    mov rdi, rbx
+    xor r8, r8
+    mov rsi, pacotes_origem_url
+.copia:
+    cmp r8, rcx
+    jae .fim
+    lodsb
+    cmp al, 0
+    je .fim
+    mov [rdi], al
+    inc rdi
+    inc r8
+    jmp .copia
+.fim:
+    mov rax, r8
+    pop r8
+    pop rdi
+    pop rsi
+    pop rcx
+    pop rbx
+    ret

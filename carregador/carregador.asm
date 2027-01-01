@@ -190,6 +190,11 @@ imprimir_texto_16:
 ; ------------------------------------------------------------
 habilitar_a20:
     push ax
+    ; Tenta BIOS (INT 15h)
+    mov ax, 0x2401
+    int 0x15
+
+    ; Tenta controlador de teclado (8042)
     in al, 0x64
 .wait1:
     test al, 2
@@ -202,6 +207,11 @@ habilitar_a20:
     jnz .wait2
     mov al, 0xDF
     out 0x60, al
+
+    ; Tenta Fast A20 (porta 0x92)
+    in al, 0x92
+    or al, 00000010b
+    out 0x92, al
     pop ax
     ret
 
@@ -708,6 +718,30 @@ modo_protegido_32:
     mov gs, ax
     mov esp, 0x0009F000
 
+    ; Verificar suporte a CPUID e Long Mode (evita reboot em CPU 32-bit)
+    pushfd
+    pop eax
+    mov ecx, eax
+    xor eax, 1 << 21
+    push eax
+    popfd
+    pushfd
+    pop eax
+    push ecx
+    popfd
+    xor eax, ecx
+    jz .sem_long_mode
+
+    mov eax, 0x80000000
+    cpuid
+    cmp eax, 0x80000001
+    jb .sem_long_mode
+
+    mov eax, 0x80000001
+    cpuid
+    test edx, 1 << 29
+    jz .sem_long_mode
+
     ; Limpar tabelas de paginação (24 KB em 0x1000..0x6FFF: PML4,PDPT,PD0,PD1,PD2,PD3)
     mov edi, 0x00001000
     xor eax, eax
@@ -820,6 +854,22 @@ modo_protegido_32:
     ; Saltar para modo longo 64-bit
     jmp 0x28:modo_longo_64
 
+.sem_long_mode:
+    ; Mensagem de erro em VGA texto (CPU sem suporte a 64-bit)
+    mov edi, 0xB8000
+    mov esi, mensagem_sem_long_mode
+    mov ah, 0x4F
+.msl_loop:
+    lodsb
+    cmp al, 0
+    je .msl_halt
+    stosw
+    jmp .msl_loop
+.msl_halt:
+    cli
+    hlt
+    jmp .msl_halt
+
 BITS 64
 modo_longo_64:
     mov ax, 0x30
@@ -869,6 +919,7 @@ mensagem_iniciando_modo64:   db 'MailOS: entrando em modo 64 bits...', 13, 10, 0
 mensagem_erro_disco:         db 'ERRO: falha ao ler disco.', 13, 10, 0
 mensagem_erro_iso:           db 'ERRO: ISO9660 invalida.', 13, 10, 0
 mensagem_erro_nucleo:        db 'ERRO: NUCLEO nao encontrado.', 13, 10, 0
+mensagem_sem_long_mode:      db 'ERRO: CPU sem suporte a modo longo (x86_64).', 0
 
 ; DAP (Disk Address Packet) para INT 13h AH=42h
 dap:

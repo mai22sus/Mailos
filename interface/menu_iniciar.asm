@@ -288,7 +288,7 @@ menu_iniciar_fechar:
     mov edx, r8d
     call barra_tarefas_preencher_retangulo
 
-    call desktop_redesenhar_rapido
+    call desktop_redesenhar
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -1603,7 +1603,7 @@ menu_programas_fechar:
 
     call cursor_ocultar
     call menu_programas_limpar_area
-    call desktop_redesenhar_rapido
+    call desktop_redesenhar
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
