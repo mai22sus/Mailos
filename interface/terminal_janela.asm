@@ -263,7 +263,7 @@ terminal_janela_abrir_ou_focar:
     mov eax, [terminal_janela_idx]
     call janela_trazer_para_frente
     call cursor_ocultar
-    call desktop_redesenhar
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -288,7 +288,7 @@ terminal_janela_abrir_ou_focar:
     mov byte [terminal_janela_ativo], 1
 
     call cursor_ocultar
-    call desktop_redesenhar
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -761,9 +761,9 @@ terminal_janela_processar_tecla:
 .prompt:
     call terminal_imprimir_prompt
     mov dword [terminal_input_len], 0
-    ; redraw completo (saída pode ter várias linhas/scroll / janelas abertas por comandos)
+    ; redraw sem limpar fundo inteiro (evita piscar)
     call cursor_ocultar
-    call desktop_redesenhar
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -1048,6 +1048,12 @@ terminal_janela_processar_mouse:
     mov eax, [rsi + J_OFF_ALTURA]
     mov [janela_drag_h], eax
     mov [janela_drag_idx], r12d
+    ; se menu iniciar aberto, fechar antes de iniciar arrasto
+    cmp byte [menu_iniciar_aberto], 0
+    je .sem_menu_drag
+    mov byte [iniciar_botao_estado], 0
+    call menu_iniciar_fechar
+.sem_menu_drag:
     mov byte [janela_drag_ativo], 1
     mov byte [janela_arrastando], 1
     call cursor_ocultar
@@ -1092,12 +1098,17 @@ terminal_janela_processar_mouse:
     cmp ebx, ecx
     jae .fim
     mov eax, r12d
+    cmp eax, [janela_foco]
+    je .ja_foco
     call janela_trazer_para_frente
     call cursor_ocultar
-    call desktop_redesenhar
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
+    mov r15d, 1
+    jmp .fim
+.ja_foco:
     mov r15d, 1
     jmp .fim
 

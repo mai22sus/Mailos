@@ -288,14 +288,7 @@ menu_iniciar_fechar:
     mov edx, r8d
     call barra_tarefas_preencher_retangulo
 
-    ; Redesenhar barra de tarefas, botão e relógio (para garantir integridade)
-    call barra_tarefas_desenhar
-    call iniciar_botao_desenhar
-    ; Redesenhar relógio forçado
-    mov byte [relogio_ultima_hora], 0xFF
-    mov byte [relogio_ultimo_minuto], 0xFF
-    call relogio_atualizar
-
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -1610,11 +1603,7 @@ menu_programas_fechar:
 
     call cursor_ocultar
     call menu_programas_limpar_area
-    ; Redesenha o menu iniciar (o submenu sobrepunha a borda)
-    cmp byte [menu_iniciar_aberto], 0
-    je .sem_menu
-    call menu_iniciar_desenhar
-.sem_menu:
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao

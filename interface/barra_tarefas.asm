@@ -45,7 +45,7 @@ barra_tarefas_desenhar:
     mov ebx, BARRA_TAREFAS_ALTURA ; altura
     mov ecx, r11d                ; largura
     xor edx, edx                 ; x = 0
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
     ; Borda superior branca (linha 1px no topo da barra)
     mov edi, COR_BARRA_BRANCO
@@ -53,7 +53,7 @@ barra_tarefas_desenhar:
     mov ebx, 1
     mov ecx, r11d
     xor edx, edx
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
     ; Detalhe inferior cinza escuro (penúltima linha)
     mov edi, COR_BARRA_CINZA_ESCURO
@@ -62,7 +62,7 @@ barra_tarefas_desenhar:
     mov ebx, 1
     mov ecx, r11d
     xor edx, edx
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
     ; Detalhe inferior preto (última linha)
     mov edi, COR_BARRA_PRETO
@@ -71,7 +71,7 @@ barra_tarefas_desenhar:
     mov ebx, 1
     mov ecx, r11d
     xor edx, edx
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
 .fim:
     pop r11
@@ -88,6 +88,7 @@ barra_tarefas_desenhar:
 
 ; ------------------------------------------------------------
 ; barra_tarefas_preencher_retangulo
+; Versão padrão: NÃO desenha sobre a barra de tarefas (janelas ficam atrás).
 ; Entrada:
 ;   EDX = x
 ;   EAX = y
@@ -96,6 +97,33 @@ barra_tarefas_desenhar:
 ;   EDI = cor 0x00RRGGBB
 ; ------------------------------------------------------------
 barra_tarefas_preencher_retangulo:
+    push r14
+    push r15
+    mov r14d, [fb_info + 16]
+    sub r14d, BARRA_TAREFAS_ALTURA      ; topo da barra
+    cmp eax, r14d
+    jge .btpr_fora
+    lea r15d, [eax + ebx]               ; y + altura
+    cmp r15d, r14d
+    jle .btpr_ok
+    mov ebx, r14d
+    sub ebx, eax                        ; corta altura para não invadir barra
+    jle .btpr_fora
+.btpr_ok:
+    pop r15
+    pop r14
+    jmp barra_tarefas_preencher_retangulo_raw
+.btpr_fora:
+    pop r15
+    pop r14
+    ret
+
+; ------------------------------------------------------------
+; barra_tarefas_preencher_retangulo_raw
+; Sem recorte da barra (usado para desenhar a própria barra/botão iniciar).
+; Entrada igual.
+; ------------------------------------------------------------
+barra_tarefas_preencher_retangulo_raw:
     push rax
     push rbx
     push rcx

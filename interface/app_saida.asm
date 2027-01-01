@@ -543,6 +543,12 @@ app_saida_processar_mouse:
     mov eax, [rsi + J_OFF_ALTURA]
     mov [janela_drag_h], eax
     mov [janela_drag_idx], r12d
+    ; se menu iniciar aberto, fechar antes de iniciar arrasto
+    cmp byte [menu_iniciar_aberto], 0
+    je .sem_menu_drag
+    mov byte [iniciar_botao_estado], 0
+    call menu_iniciar_fechar
+.sem_menu_drag:
     mov byte [janela_drag_ativo], 1
     mov byte [janela_arrastando], 1
 

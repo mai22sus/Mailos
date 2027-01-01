@@ -1044,6 +1044,10 @@ desktop_redesenhar:
     mov edi, COR_FUNDO_INTERFACE
     call desenho_preencher_tela
 
+    ; janelas primeiro
+    call janelas_desenhar_todas
+
+    ; barra por cima das janelas (janelas passam por baixo, mas não sobrepõem)
     call barra_tarefas_desenhar
     call iniciar_botao_desenhar
 
@@ -1058,13 +1062,64 @@ desktop_redesenhar:
     call relogio_formatar
     call relogio_desenhar
 
-    ; menu iniciar se aberto
+    ; menu iniciar se aberto (acima da barra/janelas)
     cmp byte [menu_iniciar_aberto], 0
     je .sem_menu
     call menu_iniciar_desenhar
 .sem_menu:
 
+    ; tooltip do relógio (se visível)
+    call relogio_tooltip_redesenhar_se_visivel
+
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; desktop_redesenhar_rapido
+; Igual ao desktop_redesenhar, mas sem limpar o fundo (menos flicker).
+; Usar quando janelas não mudaram de posição/tamanho (ex: troca de foco).
+; ------------------------------------------------------------
+desktop_redesenhar_rapido:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+
+    ; janelas primeiro
     call janelas_desenhar_todas
+
+    ; barra por cima das janelas
+    call barra_tarefas_desenhar
+    call iniciar_botao_desenhar
+
+    ; redesenhar relógio
+    call relogio_ler_hora_minuto
+    mov bh, ah
+    mov bl, al
+    mov [relogio_ultima_hora], bh
+    mov [relogio_ultimo_minuto], bl
+    mov ah, bh
+    mov al, bl
+    call relogio_formatar
+    call relogio_desenhar
+
+    ; menu iniciar se aberto
+    cmp byte [menu_iniciar_aberto], 0
+    je .sem_menu_rapido
+    call menu_iniciar_desenhar
+.sem_menu_rapido:
+
+    ; tooltip do relógio (se visível)
+    call relogio_tooltip_redesenhar_se_visivel
 
     pop r8
     pop rdi
@@ -1172,9 +1227,15 @@ janela_outline_capturar:
     mov eax, r8d
     add eax, r12d
     mov ebx, r13d
+    ; não capturar/restaurar sobre a barra de tarefas
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .cap_bottom_skip
     call desenho_ler_pixel
     lea rdi, [rel janela_outline_bottom]
     mov [rdi + r12*4], eax
+.cap_bottom_skip:
     inc r12d
     jmp .cap_bottom_loop
 
@@ -1188,9 +1249,14 @@ janela_outline_capturar:
     mov eax, r8d
     mov ebx, r9d
     add ebx, r12d
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .cap_left_skip
     call desenho_ler_pixel
     lea rdi, [rel janela_outline_left]
     mov [rdi + r12*4], eax
+.cap_left_skip:
     inc r12d
     jmp .cap_left_loop
 
@@ -1207,9 +1273,14 @@ janela_outline_capturar:
     mov eax, r13d
     mov ebx, r9d
     add ebx, r12d
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .cap_right_skip
     call desenho_ler_pixel
     lea rdi, [rel janela_outline_right]
     mov [rdi + r12*4], eax
+.cap_right_skip:
     inc r12d
     jmp .cap_right_loop
 
@@ -1277,12 +1348,18 @@ janela_outline_restaurar:
     jae .res_left
     cmp r12d, JANELA_OUTLINE_MAX_W
     jae .res_left
-    lea rsi, [rel janela_outline_bottom]
-    mov edi, [rsi + r12*4]
     mov eax, r8d
     add eax, r12d
     mov ebx, r13d
+    ; não restaurar sobre a barra de tarefas
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .res_bottom_skip
+    lea rsi, [rel janela_outline_bottom]
+    mov edi, [rsi + r12*4]
     call desenho_colocar_pixel
+.res_bottom_skip:
     inc r12d
     jmp .res_bottom_loop
 
@@ -1293,12 +1370,17 @@ janela_outline_restaurar:
     jae .res_right
     cmp r12d, JANELA_OUTLINE_MAX_H
     jae .res_right
-    lea rsi, [rel janela_outline_left]
-    mov edi, [rsi + r12*4]
     mov eax, r8d
     mov ebx, r9d
     add ebx, r12d
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .res_left_skip
+    lea rsi, [rel janela_outline_left]
+    mov edi, [rsi + r12*4]
     call desenho_colocar_pixel
+.res_left_skip:
     inc r12d
     jmp .res_left_loop
 
@@ -1312,12 +1394,17 @@ janela_outline_restaurar:
     jae .fim
     cmp r12d, JANELA_OUTLINE_MAX_H
     jae .fim
-    lea rsi, [rel janela_outline_right]
-    mov edi, [rsi + r12*4]
     mov eax, r13d
     mov ebx, r9d
     add ebx, r12d
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .res_right_skip
+    lea rsi, [rel janela_outline_right]
+    mov edi, [rsi + r12*4]
     call desenho_colocar_pixel
+.res_right_skip:
     inc r12d
     jmp .res_right_loop
 
@@ -1389,6 +1476,11 @@ janela_outline_desenhar:
     mov eax, r8d
     add eax, r12d
     mov ebx, r13d
+    ; não desenhar sobre a barra de tarefas
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .bottom_skip
     mov edi, 0x00000000
     call desenho_colocar_pixel
 .bottom_skip:
@@ -1405,6 +1497,11 @@ janela_outline_desenhar:
     mov eax, r8d
     mov ebx, r9d
     add ebx, r12d
+    ; não desenhar sobre a barra de tarefas
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .left_skip
     mov edi, 0x00000000
     call desenho_colocar_pixel
 .left_skip:
@@ -1424,6 +1521,11 @@ janela_outline_desenhar:
     mov eax, r13d
     mov ebx, r9d
     add ebx, r12d
+    ; não desenhar sobre a barra de tarefas
+    mov edi, [fb_info + 16]
+    sub edi, BARRA_TAREFAS_ALTURA
+    cmp ebx, edi
+    jae .right_skip
     mov edi, 0x00000000
     call desenho_colocar_pixel
 .right_skip:
@@ -1692,9 +1794,10 @@ janela_arrasto_processar_global:
     jle .dx2
     mov eax, ecx
 .dx2:
+    ; Permitir janela passar por baixo da barra, mas manter barra de título acima da barra
     mov ecx, [fb_info + 16]
     sub ecx, BARRA_TAREFAS_ALTURA
-    sub ecx, [janela_drag_h]
+    sub ecx, JANELA_TITULO_ALTURA
     cmp ebx, ecx
     jle .dy2
     mov ebx, ecx
@@ -1731,10 +1834,10 @@ janela_arrasto_processar_global:
     jge .my1
     xor r9d, r9d
 .my1:
-    ; limitar abaixo (não sobrepor barra de tarefas)
+    ; Permitir janela passar por baixo da barra, mas manter barra de título acima da barra
     mov ecx, [fb_info + 16]
     sub ecx, BARRA_TAREFAS_ALTURA
-    sub ecx, [janela_drag_h]
+    sub ecx, JANELA_TITULO_ALTURA
     cmp r9d, ecx
     jle .my2
     mov r9d, ecx
@@ -1774,6 +1877,12 @@ janela_arrasto_processar_global:
 .sem_outline:
     mov eax, [janela_drag_idx]
     call janela_ptr
+    ; salvar posição/tamanho antigos
+    mov r8d, [rsi + J_OFF_X]
+    mov r9d, [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov r11d, [rsi + J_OFF_ALTURA]
+    ; aplicar nova posição
     mov eax, [janela_drag_outline_x]
     mov [rsi + J_OFF_X], eax
     mov eax, [janela_drag_outline_y]
@@ -1781,7 +1890,14 @@ janela_arrasto_processar_global:
     mov byte [janela_drag_ativo], 0
     mov dword [janela_drag_idx], 0xFFFFFFFF
     call cursor_ocultar
-    call desktop_redesenhar
+    ; limpar área antiga da janela com cor do fundo (evita ghost/pisca)
+    mov edi, COR_FUNDO_INTERFACE
+    mov eax, r9d        ; y
+    mov ebx, r11d       ; altura
+    mov ecx, r10d       ; largura
+    mov edx, r8d        ; x
+    call barra_tarefas_preencher_retangulo
+    call desktop_redesenhar_rapido
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao

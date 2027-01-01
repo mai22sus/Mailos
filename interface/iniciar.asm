@@ -306,7 +306,7 @@ iniciar_desenhar_logo:
     mov ebx, INICIAR_LOGO_TAM
     mov ecx, INICIAR_LOGO_TAM
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     jmp .fim
 
 .desenhar_bitmap:
@@ -384,7 +384,7 @@ iniciar_botao_desenhar:
     mov ebx, r11d
     mov ecx, r10d
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
     cmp byte [iniciar_botao_estado], 1
     je .pressionado
@@ -396,14 +396,14 @@ iniciar_botao_desenhar:
     mov ebx, 1
     mov ecx, r10d
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; esquerda branca
     mov edi, INICIAR_COR_CLARA
     mov eax, r9d
     mov ebx, r11d
     mov ecx, 1
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; topo interno cinza claro
     mov edi, INICIAR_COR_CINZA
     mov eax, r9d
@@ -413,7 +413,7 @@ iniciar_botao_desenhar:
     sub ecx, 2
     mov edx, r8d
     add edx, 1
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; esquerda interna cinza claro
     mov edi, INICIAR_COR_CINZA
     mov eax, r9d
@@ -423,7 +423,7 @@ iniciar_botao_desenhar:
     mov ecx, 1
     mov edx, r8d
     add edx, 1
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; base preta
     mov edi, INICIAR_COR_PRETO
     mov eax, r9d
@@ -432,7 +432,7 @@ iniciar_botao_desenhar:
     mov ebx, 1
     mov ecx, r10d
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; direita preta
     mov edi, INICIAR_COR_PRETO
     mov eax, r9d
@@ -441,7 +441,7 @@ iniciar_botao_desenhar:
     mov edx, r8d
     add edx, r10d
     sub edx, 1
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; base interna cinza escuro
     mov edi, INICIAR_COR_ESCURO
     mov eax, r9d
@@ -451,7 +451,7 @@ iniciar_botao_desenhar:
     mov ecx, r10d
     sub ecx, 1
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; direita interna cinza escuro
     mov edi, INICIAR_COR_ESCURO
     mov eax, r9d
@@ -462,7 +462,7 @@ iniciar_botao_desenhar:
     mov edx, r8d
     add edx, r10d
     sub edx, 2
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
     xor r12d, r12d     ; deslocamento conteúdo x
     xor r13d, r13d     ; deslocamento conteúdo y
@@ -476,14 +476,14 @@ iniciar_botao_desenhar:
     mov ebx, 1
     mov ecx, r10d
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; esquerda preta
     mov edi, INICIAR_COR_PRETO
     mov eax, r9d
     mov ebx, r11d
     mov ecx, 1
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; topo interno cinza escuro
     mov edi, INICIAR_COR_ESCURO
     mov eax, r9d
@@ -493,7 +493,7 @@ iniciar_botao_desenhar:
     sub ecx, 2
     mov edx, r8d
     add edx, 1
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; esquerda interna cinza escuro
     mov edi, INICIAR_COR_ESCURO
     mov eax, r9d
@@ -503,7 +503,7 @@ iniciar_botao_desenhar:
     mov ecx, 1
     mov edx, r8d
     add edx, 1
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; base branca
     mov edi, INICIAR_COR_CLARA
     mov eax, r9d
@@ -512,7 +512,7 @@ iniciar_botao_desenhar:
     mov ebx, 1
     mov ecx, r10d
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; direita branca
     mov edi, INICIAR_COR_CLARA
     mov eax, r9d
@@ -521,7 +521,7 @@ iniciar_botao_desenhar:
     mov edx, r8d
     add edx, r10d
     sub edx, 1
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; base interna cinza claro
     mov edi, INICIAR_COR_CINZA
     mov eax, r9d
@@ -531,7 +531,7 @@ iniciar_botao_desenhar:
     mov ecx, r10d
     sub ecx, 1
     mov edx, r8d
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
     ; direita interna cinza claro
     mov edi, INICIAR_COR_CINZA
     mov eax, r9d
@@ -542,18 +542,18 @@ iniciar_botao_desenhar:
     mov edx, r8d
     add edx, r10d
     sub edx, 2
-    call barra_tarefas_preencher_retangulo
+    call barra_tarefas_preencher_retangulo_raw
 
     mov r12d, 1     ; conteúdo desloca 1px ao pressionar
     mov r13d, 1
 
 .conteudo:
-    ; Logo 16x16 dentro do botão
+    ; Logo 20x20 dentro do botão
     mov edi, r8d
     add edi, 8
     add edi, r12d
     mov esi, r9d
-    add esi, 7
+    add esi, 5
     add esi, r13d
     call iniciar_desenhar_logo
 

@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.9.2026
+; MailOS Beta v0.2 compilação 0.10.2027
 ; Interface gráfica independente (usuário, ring 3)
 ; Arquivo: interface/interface.asm
 ; Ambiente gráfico com mouse PS/2 (polling) e cursor estilo Win95.
@@ -100,6 +100,7 @@ inicio_interface:
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
+    call relogio_tooltip_atualizar
 
 .processar_janela:
     ; continuar arrasto global de janela (outline) se ativo
@@ -291,6 +292,8 @@ inicio_interface:
 .atualizar_relogio:
     ; Atualizar relógio (HH:MM) quando minuto mudar
     call relogio_atualizar
+    ; Tooltip de data ao passar mouse sobre o relógio
+    call relogio_tooltip_atualizar
 
 .verificar_tecla:
     ; Verificar tecla sem bloquear

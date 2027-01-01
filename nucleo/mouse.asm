@@ -245,8 +245,12 @@ mouse_driver_inicializar:
 
     mov [mouse_limites_x], ebx
     mov [mouse_limites_y], ecx
-    mov dword [mouse_x], 0
-    mov dword [mouse_y], 0
+    mov eax, ebx
+    shr eax, 1
+    mov [mouse_x], eax
+    mov eax, ecx
+    shr eax, 1
+    mov [mouse_y], eax
     mov byte [mouse_botoes], 0
     mov byte [mouse_pacote_indice], 0
     mov byte [mouse_alterado], 0
