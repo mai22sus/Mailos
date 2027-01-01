@@ -253,7 +253,7 @@ terminal_janela_abrir_ou_focar:
     push r10
     push r11
 
-    ; se já existe, traz para frente e redesenha
+    ; se já existe, restaura (se minimizada) ou traz para frente
     cmp dword [terminal_janela_idx], 0xFFFFFFFF
     je .criar
     mov eax, [terminal_janela_idx]
@@ -261,9 +261,18 @@ terminal_janela_abrir_ou_focar:
     cmp dword [rsi + J_OFF_ATIVA], 0
     je .criar
     mov eax, [terminal_janela_idx]
+    call janela_ptr
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    je .term_ja_visivel
+    mov eax, [terminal_janela_idx]
+    call janela_restaurar
+    jmp .term_redesenha_existente
+.term_ja_visivel:
+    mov eax, [terminal_janela_idx]
     call janela_trazer_para_frente
+.term_redesenha_existente:
     call cursor_ocultar
-    call desktop_redesenhar_rapido
+    call desktop_redesenhar
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -880,9 +889,103 @@ terminal_janela_hit_close:
     pop rbx
     ret
 
+terminal_janela_hit_minimizar:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push r8
+    push r9
+    push r10
+    push r11
+    mov r8d, eax
+    mov r9d, ebx
+    mov eax, ecx
+    call janela_ptr
+    mov r10d, [rsi + J_OFF_X]
+    mov r11d, [rsi + J_OFF_Y]
+    mov edx, [rsi + J_OFF_LARGURA]
+    ; min: x+w-56, y+4, 16x14
+    mov eax, r10d
+    add eax, edx
+    sub eax, 56
+    cmp r8d, eax
+    jb .nao
+    add eax, 16
+    cmp r8d, eax
+    jae .nao
+    mov eax, r11d
+    add eax, 4
+    cmp r9d, eax
+    jb .nao
+    add eax, 14
+    cmp r9d, eax
+    jae .nao
+    mov al, 1
+    jmp .fim
+.nao:
+    xor al, al
+.fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+terminal_janela_hit_maximizar:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push r8
+    push r9
+    push r10
+    push r11
+    mov r8d, eax
+    mov r9d, ebx
+    mov eax, ecx
+    call janela_ptr
+    mov r10d, [rsi + J_OFF_X]
+    mov r11d, [rsi + J_OFF_Y]
+    mov edx, [rsi + J_OFF_LARGURA]
+    ; max: x+w-38, y+4, 16x14
+    mov eax, r10d
+    add eax, edx
+    sub eax, 38
+    cmp r8d, eax
+    jb .nao
+    add eax, 16
+    cmp r8d, eax
+    jae .nao
+    mov eax, r11d
+    add eax, 4
+    cmp r9d, eax
+    jb .nao
+    add eax, 14
+    cmp r9d, eax
+    jae .nao
+    mov al, 1
+    jmp .fim
+.nao:
+    xor al, al
+.fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
 ; ------------------------------------------------------------
 ; terminal_janela_processar_mouse
-; Saída: AL=1 consumiu/redraw, AH=acao (0 nada, 2 fechar)
+; Saída: AL=1 consumiu/redraw, AH=acao (0 nada, 2 fechar, 3 minimizar)
 ; ------------------------------------------------------------
 terminal_janela_processar_mouse:
     push rbx
@@ -908,6 +1011,8 @@ terminal_janela_processar_mouse:
     call janela_ptr
     cmp dword [rsi + J_OFF_ATIVA], 0
     je .fim
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .fim
     mov r12d, [terminal_janela_idx]
 
     mov al, [mouse_botoes]
@@ -1018,8 +1123,46 @@ terminal_janela_processar_mouse:
     mov ecx, r12d
     call terminal_janela_hit_close
     cmp al, 1
-    jne .chk_title
+    jne .chk_min
     mov byte [terminal_janela_acao_tmp], 2
+    mov r15d, 1
+    jmp .fim
+
+.chk_min:
+    ; minimizar?
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    mov ecx, r12d
+    call terminal_janela_hit_minimizar
+    cmp al, 1
+    jne .chk_max
+    mov eax, r12d
+    call janela_minimizar
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    mov byte [terminal_janela_acao_tmp], 0
+    mov r15d, 1
+    jmp .fim
+
+.chk_max:
+    ; maximizar/restaurar?
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    mov ecx, r12d
+    call terminal_janela_hit_maximizar
+    cmp al, 1
+    jne .chk_title
+    mov eax, r12d
+    call janela_toggle_maximizar
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    mov byte [terminal_janela_acao_tmp], 0
     mov r15d, 1
     jmp .fim
 
@@ -1030,7 +1173,31 @@ terminal_janela_processar_mouse:
     call terminal_janela_hit_titulo
     cmp al, 1
     jne .chk_dentro
-    ; iniciar arrasto por contorno
+
+    ; duplo clique no título => maximizar/restaurar
+    mov eax, r12d
+    call janela_titulo_duplo_clique
+    cmp al, 1
+    jne .titulo_sem_dblclick
+    mov eax, r12d
+    call janela_toggle_maximizar
+    mov eax, r12d
+    call janela_trazer_para_frente
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    mov r15d, 1
+    jmp .fim
+
+.titulo_sem_dblclick:
+    ; se maximizada, não arrastar (apenas foco/esperar duplo clique)
+    mov eax, r12d
+    call janela_ptr
+    cmp dword [rsi + J_OFF_MAXIMIZADA], 0
+    jne .title_focus_only
+    ; iniciar arrasto por contorno (primeiro clique)
     mov eax, r12d
     call janela_ptr
     mov eax, [mouse_x]
@@ -1072,6 +1239,21 @@ terminal_janela_processar_mouse:
     call cursor_atualizar_posicao
     mov eax, r12d
     call janela_trazer_para_frente
+    mov r15d, 1
+    jmp .fim
+
+.title_focus_only:
+    ; maximizada: não mover; só foca se necessário (evita flicker)
+    cmp [janela_foco], r12d
+    je .title_focus_only_done
+    mov eax, r12d
+    call janela_trazer_para_frente
+    call cursor_ocultar
+    call desktop_redesenhar_rapido
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+.title_focus_only_done:
     mov r15d, 1
     jmp .fim
 

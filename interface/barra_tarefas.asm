@@ -73,6 +73,9 @@ barra_tarefas_desenhar:
     xor edx, edx
     call barra_tarefas_preencher_retangulo_raw
 
+    ; Botões de programas/janelas abertas (região intermediária)
+    call barra_tarefas_desenhar_botoes
+
 .fim:
     pop r11
     pop r10

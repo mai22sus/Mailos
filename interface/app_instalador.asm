@@ -27,14 +27,24 @@ app_instalador_abrir:
     push rsi
     push r8
 
-    ; se já aberto, traz para frente
+    ; se já aberto, restaura (se minimizada) ou traz para frente
     mov eax, JANELA_TIPO_INSTALADOR
     call janela_obter_por_tipo
     cmp eax, 0xFFFFFFFF
     je .criar
+    mov ebx, eax
+    call janela_ptr
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    je .ja_visivel
+    mov eax, ebx
+    call janela_restaurar
+    jmp .redesenha_existente
+.ja_visivel:
+    mov eax, ebx
     call janela_trazer_para_frente
+.redesenha_existente:
     call cursor_ocultar
-    call desktop_redesenhar_rapido
+    call desktop_redesenhar
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao

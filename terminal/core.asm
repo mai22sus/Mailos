@@ -225,7 +225,7 @@ comparar_string:
 ; ------------------------------------------------------------
 mensagem_boas_vindas:
     db '========================================', 10
-    db ' MailOS Beta v0.2 compilacao 0.10.2027', 10
+    db ' MailOS Beta v0.3 compilacao 0.11.2027', 10
     db '========================================', 10
     db 'Digite "ajuda" para ver comandos disponiveis.', 10, 10
 mensagem_boas_vindas_fim:

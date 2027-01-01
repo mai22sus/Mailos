@@ -4,7 +4,7 @@
 ; ============================================================
 
 JANELA_MAX            equ 8
-JANELA_TAM            equ 48
+JANELA_TAM            equ 64
 JANELA_TITULO_ALTURA  equ 20
 
 ; Offsets
@@ -17,9 +17,12 @@ J_OFF_TIPO       equ 20
 J_OFF_FLAGS      equ 24   ; bit0=drag, bit1=btn_sim_press, bit2=btn_nao_press, bit3=btn_close_press
 J_OFF_DRAG_DX    equ 28
 J_OFF_DRAG_DY    equ 32
-J_OFF_RES1       equ 36
-J_OFF_RES2       equ 40
-J_OFF_RES3       equ 44
+J_OFF_MINIMIZADA equ 36   ; 0=normal, 1=minimizada
+J_OFF_MAXIMIZADA equ 40   ; 0=normal, 1=maximizada
+J_OFF_OLD_X      equ 44
+J_OFF_OLD_Y      equ 48
+J_OFF_OLD_LARGURA equ 52
+J_OFF_OLD_ALTURA equ 56
 
 ; Tipos
 JANELA_TIPO_SAIDA equ 1
@@ -50,6 +53,14 @@ janela_drag_w: dd 0
 janela_drag_h: dd 0
 janela_drag_ativo: db 0
 janela_drag_pad2: db 0,0,0
+
+; Double click (barra de título)
+janela_dblclick_idx: dd 0xFFFFFFFF
+janela_dblclick_last: dd 0
+janela_loop_counter: dd 0
+JANELA_DBLCLICK_LIMITE equ 30000
+janela_drag_pendente: db 0
+janela_drag_pendente_pad: db 0,0,0
 
 ; Buffers para salvar pixels sob o contorno (1px)
 ; máximo 640x400
@@ -215,8 +226,9 @@ janela_fechar:
     call janela_ptr
     mov dword [rsi + J_OFF_ATIVA], 0
     mov dword [rsi + J_OFF_FLAGS], 0
+    mov dword [rsi + J_OFF_MINIMIZADA], 0
     mov byte [janela_arrastando], 0
-    ; ajustar foco para alguma janela ativa (a última encontrada)
+    ; ajustar foco para alguma janela ativa não minimizada (a última encontrada)
     mov dword [janela_foco], 0xFFFFFFFF
     pop rsi
     push rcx
@@ -229,6 +241,8 @@ janela_fechar:
     call janela_ptr
     cmp dword [rsi + J_OFF_ATIVA], 0
     je .fnext
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .fnext
     mov [janela_foco], ecx
 .fnext:
     inc ecx
@@ -281,6 +295,12 @@ janela_criar:
     mov dword [rsi + J_OFF_FLAGS], 0
     mov dword [rsi + J_OFF_DRAG_DX], 0
     mov dword [rsi + J_OFF_DRAG_DY], 0
+    mov dword [rsi + J_OFF_MINIMIZADA], 0
+    mov dword [rsi + J_OFF_MAXIMIZADA], 0
+    mov dword [rsi + J_OFF_OLD_X], 0
+    mov dword [rsi + J_OFF_OLD_Y], 0
+    mov dword [rsi + J_OFF_OLD_LARGURA], 0
+    mov dword [rsi + J_OFF_OLD_ALTURA], 0
     mov eax, ecx
     mov [janela_foco], eax
 
@@ -1027,6 +1047,1148 @@ janela_desenhar:
 ; janela_desenhar_texto
 ; Desenha string zero-terminada (ASCII) usando fonte do sistema.
 ; Entrada: RSI=ptr, EDI=x, R9D=y, EBX=cor, ECX=bg
+
+; ------------------------------------------------------------
+; janela_obter_titulo
+; Entrada: EAX = índice
+; Saída: RSI = ponteiro para string do título (ou string vazia)
+; ------------------------------------------------------------
+janela_obter_titulo:
+    push rax
+    push rbx
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .vazio
+    mov eax, [rsi + J_OFF_TIPO]
+    cmp eax, JANELA_TIPO_DESLIGAR
+    jne .t1
+    lea rsi, [rel janela_titulo_desligar]
+    jmp .fim
+.t1:
+    cmp eax, JANELA_TIPO_TERMINAL
+    jne .t2
+    lea rsi, [rel janela_titulo_terminal]
+    jmp .fim
+.t2:
+    cmp eax, JANELA_TIPO_INSTALADOR
+    jne .t3
+    lea rsi, [rel janela_titulo_instalador]
+    jmp .fim
+.t3:
+    lea rsi, [rel janela_titulo_saida]
+    jmp .fim
+.vazio:
+    lea rsi, [rel janela_msg_saida2]
+.fim:
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; janela_minimizar
+; Entrada: EAX = índice
+; ------------------------------------------------------------
+janela_minimizar:
+    push rax
+    push rsi
+    push rcx
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    mov dword [rsi + J_OFF_MINIMIZADA], 1
+    cmp [janela_foco], eax
+    jne .fim
+    mov dword [janela_foco], 0xFFFFFFFF
+    xor ecx, ecx
+.loop:
+    cmp ecx, JANELA_MAX
+    jae .fim
+    push rax
+    mov eax, ecx
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .next
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .next
+    mov [janela_foco], ecx
+.next:
+    pop rax
+    inc ecx
+    jmp .loop
+.fim:
+    pop rcx
+    pop rsi
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; janela_restaurar
+; Entrada: EAX = índice
+; ------------------------------------------------------------
+janela_restaurar:
+    push rsi
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    mov dword [rsi + J_OFF_MINIMIZADA], 0
+    mov [janela_foco], eax
+.fim:
+    pop rsi
+    ret
+
+; ------------------------------------------------------------
+; janela_esta_minimizada
+; Entrada: EAX = índice
+; Saída: AL = 1 se minimizada
+; ------------------------------------------------------------
+janela_esta_minimizada:
+    push rsi
+    call janela_ptr
+    mov al, 0
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    je .fim
+    mov al, 1
+.fim:
+    pop rsi
+    ret
+
+; ------------------------------------------------------------
+; janela_maximizar
+; Entrada: EAX = índice
+; Maximiza para ocupar a área útil (acima da barra de tarefas)
+; ------------------------------------------------------------
+janela_maximizar:
+    push rax
+    push rbx
+    push rsi
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    cmp dword [rsi + J_OFF_MAXIMIZADA], 0
+    jne .fim
+    ; salvar geometria
+    mov eax, [rsi + J_OFF_X]
+    mov [rsi + J_OFF_OLD_X], eax
+    mov eax, [rsi + J_OFF_Y]
+    mov [rsi + J_OFF_OLD_Y], eax
+    mov eax, [rsi + J_OFF_LARGURA]
+    mov [rsi + J_OFF_OLD_LARGURA], eax
+    mov eax, [rsi + J_OFF_ALTURA]
+    mov [rsi + J_OFF_OLD_ALTURA], eax
+    ; aplicar maximizada
+    mov dword [rsi + J_OFF_X], 0
+    mov dword [rsi + J_OFF_Y], 0
+    mov eax, [fb_info + 12]
+    mov [rsi + J_OFF_LARGURA], eax
+    mov eax, [fb_info + 16]
+    sub eax, BARRA_TAREFAS_ALTURA
+    mov [rsi + J_OFF_ALTURA], eax
+    mov dword [rsi + J_OFF_MAXIMIZADA], 1
+.fim:
+    pop rsi
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; janela_restaurar_tamanho
+; Entrada: EAX = índice
+; Restaura geometria anterior se maximizada
+; ------------------------------------------------------------
+janela_restaurar_tamanho:
+    push rax
+    push rsi
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    cmp dword [rsi + J_OFF_MAXIMIZADA], 0
+    je .fim
+    mov eax, [rsi + J_OFF_OLD_X]
+    mov [rsi + J_OFF_X], eax
+    mov eax, [rsi + J_OFF_OLD_Y]
+    mov [rsi + J_OFF_Y], eax
+    mov eax, [rsi + J_OFF_OLD_LARGURA]
+    mov [rsi + J_OFF_LARGURA], eax
+    mov eax, [rsi + J_OFF_OLD_ALTURA]
+    mov [rsi + J_OFF_ALTURA], eax
+    mov dword [rsi + J_OFF_MAXIMIZADA], 0
+.fim:
+    pop rsi
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; janela_toggle_maximizar
+; Entrada: EAX = índice
+; ------------------------------------------------------------
+janela_toggle_maximizar:
+    push rsi
+    push rbx
+    mov ebx, eax
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    cmp dword [rsi + J_OFF_MAXIMIZADA], 0
+    jne .restaurar
+    mov eax, ebx
+    call janela_maximizar
+    jmp .fim
+.restaurar:
+    mov eax, ebx
+    call janela_restaurar_tamanho
+.fim:
+    pop rbx
+    pop rsi
+    ret
+
+; ------------------------------------------------------------
+; janela_clique_barra_tarefa
+; Entrada: EAX = índice
+;  - se minimizada: restaurar e focar
+;  - se ativa (foco e não minimizada): minimizar
+;  - se aberta em segundo plano: trazer para frente
+; ------------------------------------------------------------
+janela_clique_barra_tarefa:
+    push rbx
+    push rsi
+    mov ebx, eax
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .fim
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .restaurar
+    cmp [janela_foco], ebx
+    je .minimizar
+    mov eax, ebx
+    mov [janela_foco], eax
+    jmp .fim
+.minimizar:
+    mov eax, ebx
+    call janela_minimizar
+    jmp .fim
+.restaurar:
+    mov eax, ebx
+    call janela_restaurar
+.fim:
+    pop rsi
+    pop rbx
+    ret
+; ------------------------------------------------------------
+; Barra de tarefas - botões de janelas/programas (Win95)
+; ------------------------------------------------------------
+TAREFA_BTN_ALTURA     equ 26
+TAREFA_BTN_GAP        equ 2
+TAREFA_BTN_X_INICIO   equ 104  ; INICIAR_BOTAO_X(4)+INICIAR_BOTAO_LARGURA(96)+4
+TAREFA_BTN_LARGURA_MAX equ 160
+TAREFA_BTN_LARGURA_MIN equ 24
+TAREFA_BTN_ICON_W     equ 16
+TAREFA_BTN_ICON_H     equ 16
+
+; ------------------------------------------------------------
+; barra_tarefas_contar_janelas
+; Saída: EAX = quantidade de janelas ativas
+; ------------------------------------------------------------
+barra_tarefas_contar_janelas:
+    push rcx
+    push rsi
+    xor eax, eax
+    xor ecx, ecx
+.btc_loop:
+    cmp ecx, JANELA_MAX
+    jae .btc_fim
+    push rax
+    mov eax, ecx
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    pop rax
+    je .btc_next
+    inc eax
+.btc_next:
+    inc ecx
+    jmp .btc_loop
+.btc_fim:
+    pop rsi
+    pop rcx
+    ret
+
+; ------------------------------------------------------------
+; barra_tarefas_obter_layout
+; Saída:
+;   EAX = x_inicio
+;   EBX = y
+;   ECX = largura_botao
+;   EDX = quantidade
+; Retorna ECX=0 se não há espaço/janelas
+; ------------------------------------------------------------
+barra_tarefas_obter_layout:
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+
+    call barra_tarefas_contar_janelas
+    mov r11d, eax               ; count
+    cmp r11d, 0
+    je .btl_none
+
+    ; x inicio
+    mov r8d, TAREFA_BTN_X_INICIO
+
+    ; y
+    mov r9d, [fb_info + 16]
+    sub r9d, BARRA_TAREFAS_ALTURA
+    mov eax, BARRA_TAREFAS_ALTURA
+    sub eax, TAREFA_BTN_ALTURA
+    shr eax, 1
+    add r9d, eax
+
+    ; limite direito (antes do relógio)
+    call relogio_obter_posicao
+    mov r10d, eax               ; clock_x
+    sub r10d, 4                 ; gap antes do relógio
+
+    cmp r10d, r8d
+    jbe .btl_none
+    mov eax, r10d
+    sub eax, r8d                ; avail width
+
+    ; largura = (avail - gap*(n-1)) / n
+    mov ecx, r11d
+    dec ecx
+    imul ecx, TAREFA_BTN_GAP
+    cmp eax, ecx
+    jbe .btl_none
+    sub eax, ecx
+    xor edx, edx
+    mov ecx, r11d
+    div ecx                     ; eax = largura
+
+    cmp eax, TAREFA_BTN_LARGURA_MAX
+    jbe .btl_w1
+    mov eax, TAREFA_BTN_LARGURA_MAX
+.btl_w1:
+    cmp eax, TAREFA_BTN_LARGURA_MIN
+    jae .btl_ok
+    mov eax, TAREFA_BTN_LARGURA_MIN
+.btl_ok:
+    mov ecx, eax                ; largura
+    mov eax, r8d                ; x
+    mov ebx, r9d                ; y
+    mov edx, r11d               ; count
+    jmp .btl_fim
+
+.btl_none:
+    xor eax, eax
+    xor ebx, ebx
+    xor ecx, ecx
+    xor edx, edx
+.btl_fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    ret
+
+; ------------------------------------------------------------
+; barra_tarefas_desenhar_icone_janela
+; Entrada:
+;   EAX = tipo janela
+;   EDI = x
+;   ESI = y
+; Desenha ícone 16x16 simples
+; ------------------------------------------------------------
+barra_tarefas_desenhar_icone_janela:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rdi
+    push rsi
+    push r8
+    push r9
+    push r10
+    push r11
+
+    mov r8d, eax    ; tipo
+    mov r9d, edi    ; x
+    mov r10d, esi   ; y
+
+    ; fundo do ícone (cinza/azul suave)
+    mov edi, 0x00808080
+    mov eax, r10d
+    mov ebx, 16
+    mov ecx, 16
+    mov edx, r9d
+    call barra_tarefas_preencher_retangulo_raw
+
+    cmp r8d, JANELA_TIPO_TERMINAL
+    jne .ic_inst
+    ; terminal: corpo preto com borda verde
+    mov edi, 0x00000000
+    mov eax, r10d
+    add eax, 2
+    mov ebx, 12
+    mov ecx, 14
+    mov edx, r9d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    ; prompt ">" verde
+    mov edi, 0x0000FF00
+    mov eax, r10d
+    add eax, 5
+    mov ebx, 1
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 3
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x0000FF00
+    mov eax, r10d
+    add eax, 6
+    mov ebx, 1
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 4
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x0000FF00
+    mov eax, r10d
+    add eax, 7
+    mov ebx, 1
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 3
+    call barra_tarefas_preencher_retangulo_raw
+    ; cursor _
+    mov edi, 0x00C0C0C0
+    mov eax, r10d
+    add eax, 10
+    mov ebx, 1
+    mov ecx, 4
+    mov edx, r9d
+    add edx, 6
+    call barra_tarefas_preencher_retangulo_raw
+    jmp .ic_fim
+
+.ic_inst:
+    cmp r8d, JANELA_TIPO_INSTALADOR
+    jne .ic_desligar
+    ; instalador: caixa azul com seta
+    mov edi, 0x000000A8
+    mov eax, r10d
+    add eax, 1
+    mov ebx, 14
+    mov ecx, 14
+    mov edx, r9d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    ; seta branca para baixo
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 4
+    mov ebx, 5
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 7
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 9
+    mov ebx, 1
+    mov ecx, 6
+    mov edx, r9d
+    add edx, 5
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 10
+    mov ebx, 1
+    mov ecx, 4
+    mov edx, r9d
+    add edx, 6
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 11
+    mov ebx, 1
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 7
+    call barra_tarefas_preencher_retangulo_raw
+    jmp .ic_fim
+
+.ic_desligar:
+    cmp r8d, JANELA_TIPO_DESLIGAR
+    jne .ic_saida
+    ; desligar: botão vermelho
+    mov edi, 0x00A00000
+    mov eax, r10d
+    add eax, 2
+    mov ebx, 12
+    mov ecx, 12
+    mov edx, r9d
+    add edx, 2
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 5
+    mov ebx, 1
+    mov ecx, 6
+    mov edx, r9d
+    add edx, 5
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 5
+    mov ebx, 6
+    mov ecx, 1
+    mov edx, r9d
+    add edx, 5
+    call barra_tarefas_preencher_retangulo_raw
+    jmp .ic_fim
+
+.ic_saida:
+    ; saida/info: roxo com i
+    mov edi, 0x006A00B0
+    mov eax, r10d
+    add eax, 1
+    mov ebx, 14
+    mov ecx, 14
+    mov edx, r9d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 4
+    mov ebx, 2
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 7
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 7
+    mov ebx, 6
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 7
+    call barra_tarefas_preencher_retangulo_raw
+
+.ic_fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rsi
+    pop rdi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; barra_tarefas_desenhar_botao_janela
+; Entrada:
+;   EAX = indice janela
+;   EBX = x
+;   ECX = y
+;   EDX = largura
+;   R8D = altura
+; ------------------------------------------------------------
+barra_tarefas_desenhar_botao_janela:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+
+    mov r12d, eax   ; idx
+    mov r13d, ebx   ; x
+    mov r14d, ecx   ; y
+    mov r15d, edx   ; w
+    mov r11d, r8d   ; h
+
+    ; estado pressionado? (ativa e não minimizada)
+    xor r10d, r10d  ; pressed=0
+    mov eax, r12d
+    call janela_ptr
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .btbj_state_done
+    cmp [janela_foco], r12d
+    jne .btbj_state_done
+    mov r10d, 1
+.btbj_state_done:
+    ; salvar pressed em r8d
+    mov r8d, r10d
+
+    ; fundo
+    mov edi, 0x00C0C0C0
+    mov eax, r14d
+    mov ebx, r11d
+    mov ecx, r15d
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+
+    cmp r8d, 1
+    je .btbj_pressed
+
+    ; relevo normal (elevado)
+    ; topo branco
+    mov edi, 0x00FFFFFF
+    mov eax, r14d
+    mov ebx, 1
+    mov ecx, r15d
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    ; esquerda branca
+    mov edi, 0x00FFFFFF
+    mov eax, r14d
+    mov ebx, r11d
+    mov ecx, 1
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    ; base preta
+    mov edi, 0x00000000
+    mov eax, r14d
+    add eax, r11d
+    dec eax
+    mov ebx, 1
+    mov ecx, r15d
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    ; direita preta
+    mov edi, 0x00000000
+    mov eax, r14d
+    mov ebx, r11d
+    mov ecx, 1
+    mov edx, r13d
+    add edx, r15d
+    dec edx
+    call barra_tarefas_preencher_retangulo_raw
+    ; base cinza escuro interna
+    mov edi, 0x00808080
+    mov eax, r14d
+    add eax, r11d
+    sub eax, 2
+    mov ebx, 1
+    mov ecx, r15d
+    sub ecx, 1
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    ; direita cinza escuro interna
+    mov edi, 0x00808080
+    mov eax, r14d
+    add eax, 1
+    mov ebx, r11d
+    sub ebx, 2
+    mov ecx, 1
+    mov edx, r13d
+    add edx, r15d
+    sub edx, 2
+    call barra_tarefas_preencher_retangulo_raw
+    ; topo interno claro
+    mov edi, 0x00DFDFDF
+    mov eax, r14d
+    add eax, 1
+    mov ebx, 1
+    mov ecx, r15d
+    sub ecx, 2
+    mov edx, r13d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    ; esquerda interna clara
+    mov edi, 0x00DFDFDF
+    mov eax, r14d
+    add eax, 1
+    mov ebx, r11d
+    sub ebx, 2
+    mov ecx, 1
+    mov edx, r13d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    mov r9d, 0          ; offset texto x extra
+    mov r10d, 0         ; offset texto y extra
+    jmp .btbj_borda_fim
+
+.btbj_pressed:
+    ; relevo pressionado (afundado)
+    mov edi, 0x00000000
+    mov eax, r14d
+    mov ebx, 1
+    mov ecx, r15d
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00000000
+    mov eax, r14d
+    mov ebx, r11d
+    mov ecx, 1
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00808080
+    mov eax, r14d
+    add eax, 1
+    mov ebx, 1
+    mov ecx, r15d
+    sub ecx, 2
+    mov edx, r13d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00808080
+    mov eax, r14d
+    add eax, 1
+    mov ebx, r11d
+    sub ebx, 2
+    mov ecx, 1
+    mov edx, r13d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r14d
+    add eax, r11d
+    dec eax
+    mov ebx, 1
+    mov ecx, r15d
+    mov edx, r13d
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r14d
+    mov ebx, r11d
+    mov ecx, 1
+    mov edx, r13d
+    add edx, r15d
+    dec edx
+    call barra_tarefas_preencher_retangulo_raw
+    mov r9d, 1          ; texto deslocado (pressionado)
+    mov r10d, 1
+
+.btbj_borda_fim:
+    ; ícone
+    mov eax, r12d
+    call janela_ptr
+    mov eax, [rsi + J_OFF_TIPO]
+    mov edi, r13d
+    add edi, 4
+    add edi, r9d
+    mov esi, r14d
+    add esi, 5
+    add esi, r10d
+    call barra_tarefas_desenhar_icone_janela
+
+    ; título (clipped)
+    mov eax, r12d
+    call janela_obter_titulo
+    ; desenhar chars até caber
+    mov r8, rsi             ; ptr string
+    mov eax, r13d
+    add eax, 24             ; x texto
+    add eax, r9d
+    mov r10d, eax           ; x cursor texto (reutiliza r10d como x texto agora)
+    mov eax, r14d
+    add eax, 5
+    add eax, 1              ; pequena compensação
+    ; y texto: (btn_h - 16)/2 + y (+pressed offset já em r10d? não, r10d foi sobrescrito)
+    ; recalcular y
+    mov eax, r14d
+    mov ebx, r11d
+    sub ebx, 16
+    shr ebx, 1
+    add eax, ebx
+    ; pressed offset y
+    mov ecx, r12d
+    ; recuperar pressed offset: se foco ativo e não minimizado => +1
+    push rax
+    mov eax, r12d
+    call janela_ptr
+    pop rax
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .btbj_text_yok
+    cmp [janela_foco], r12d
+    jne .btbj_text_yok
+    add eax, 1
+.btbj_text_yok:
+    mov ebx, eax            ; y texto
+    ; limite x
+    mov eax, r13d
+    add eax, r15d
+    sub eax, 4
+    mov ecx, eax            ; x limite
+    ; desenhar
+    xor edx, edx            ; índice char
+.btbj_text_loop:
+    mov al, [r8 + rdx]
+    cmp al, 0
+    je .btbj_done
+    ; cabe? (8px por char aprox, usa largura real)
+    push rbx
+    push rcx
+    push rdx
+    push r8
+    push r10
+    ; medir largura do char
+    movzx ecx, al
+    cmp ecx, 32
+    jb .btbj_ch_fallback
+    cmp ecx, 126
+    ja .btbj_ch_fallback
+    sub ecx, 32
+    jmp .btbj_ch_ok
+.btbj_ch_fallback:
+    mov ecx, ('?' - 32)
+.btbj_ch_ok:
+    lea rsi, [rel fonte_larguras]
+    movzx eax, byte [rsi + rcx]
+    pop r10
+    pop r8
+    pop rdx
+    pop rcx
+    pop rbx
+    ; eax = largura char
+    mov edi, r10d
+    add edi, eax
+    cmp edi, ecx
+    jg .btbj_done
+    ; desenhar char
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push r8
+    push r10
+    mov al, [r8 + rdx]
+    mov edi, r10d
+    mov esi, ebx        ; y
+    mov ebx, 0x00000000  ; fg
+    mov ecx, 0xFFFFFFFF  ; bg transparente
+    call texto_desenhar_char
+    mov r11d, eax
+    pop r10
+    pop r8
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ; avançar
+    add r10d, r11d
+    inc edx
+    jmp .btbj_text_loop
+
+.btbj_done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+; ------------------------------------------------------------
+; barra_tarefas_desenhar_botoes
+; Desenha botões das janelas ativas na barra de tarefas
+; ------------------------------------------------------------
+barra_tarefas_desenhar_botoes:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+
+    call barra_tarefas_obter_layout
+    cmp ecx, 0
+    je .btb_fim
+    cmp edx, 0
+    je .btb_fim
+
+    mov r8d, eax    ; x inicio
+    mov r9d, ebx    ; y
+    mov r10d, ecx   ; largura btn
+    mov r11d, edx   ; count (não usado diretamente)
+    mov r12d, TAREFA_BTN_ALTURA
+
+    xor r13d, r13d  ; índice janela
+.btb_loop:
+    cmp r13d, JANELA_MAX
+    jae .btb_fim
+    mov eax, r13d
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .btb_next
+
+    ; desenhar botão para esta janela
+    mov eax, r13d
+    mov ebx, r8d
+    mov ecx, r9d
+    mov edx, r10d
+    push r8
+    mov r8d, r12d
+    call barra_tarefas_desenhar_botao_janela
+    pop r8
+
+    ; avançar x
+    add r8d, r10d
+    add r8d, TAREFA_BTN_GAP
+
+    ; parar se passou do relógio
+    call relogio_obter_posicao
+    sub eax, 6
+    cmp r8d, eax
+    jae .btb_fim
+
+.btb_next:
+    inc r13d
+    jmp .btb_loop
+
+.btb_fim:
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; barra_tarefas_botao_hit_teste
+; Entrada: EAX=x, EBX=y
+; Saída: EAX = índice janela ou -1
+; ------------------------------------------------------------
+barra_tarefas_botao_hit_teste:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+
+    mov r14d, eax   ; px
+    mov r15d, ebx   ; py
+
+    call barra_tarefas_obter_layout
+    cmp ecx, 0
+    je .bth_none
+    cmp edx, 0
+    je .bth_none
+
+    mov r8d, eax    ; x inicio
+    mov r9d, ebx    ; y
+    mov r10d, ecx   ; w
+    mov r11d, TAREFA_BTN_ALTURA
+
+    ; checar y
+    cmp r15d, r9d
+    jb .bth_none
+    mov eax, r9d
+    add eax, r11d
+    cmp r15d, eax
+    jae .bth_none
+
+    xor r13d, r13d
+    mov r12d, r8d
+.bth_loop:
+    cmp r13d, JANELA_MAX
+    jae .bth_none
+    mov eax, r13d
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .bth_next
+
+    ; testar botão desta janela
+    mov eax, r12d
+    cmp r14d, eax
+    jb .bth_next
+    add eax, r10d
+    cmp r14d, eax
+    jae .bth_advance
+    mov eax, r13d
+    jmp .bth_fim
+
+.bth_advance:
+    add r12d, r10d
+    add r12d, TAREFA_BTN_GAP
+    ; limite
+    call relogio_obter_posicao
+    sub eax, 6
+    cmp r12d, eax
+    jae .bth_none
+    jmp .bth_next
+
+.bth_next:
+    inc r13d
+    jmp .bth_loop
+
+.bth_none:
+    mov eax, 0xFFFFFFFF
+.bth_fim:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+; ------------------------------------------------------------
+; Barra de tarefas - processamento de clique nos botões de janela
+; ------------------------------------------------------------
+barra_tarefas_mouse_antes: db 0
+barra_tarefas_pad: db 0,0,0
+
+barra_tarefas_processar_mouse:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push r8
+
+    mov al, [mouse_botoes]
+    and al, 1
+    mov cl, [barra_tarefas_mouse_antes]
+
+    ; borda de subida
+    cmp al, 1
+    jne .btpm_save
+    cmp cl, 0
+    jne .btpm_save
+
+    ; clique começou - testar hit em botão de tarefa
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call barra_tarefas_botao_hit_teste
+    cmp eax, 0xFFFFFFFF
+    je .btpm_save
+
+    ; acionar janela
+    mov r8d, eax
+    ; fechar menu iniciar se aberto
+    cmp byte [menu_iniciar_aberto], 0
+    je .btpm_no_menu
+    push r8
+    call menu_iniciar_fechar
+    pop r8
+.btpm_no_menu:
+    mov eax, r8d
+    call janela_clique_barra_tarefa
+
+    ; redraw
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+
+    mov al, [mouse_botoes]
+    and al, 1
+    mov [barra_tarefas_mouse_antes], al
+    mov al, 1
+    pop r8
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+.btpm_save:
+    mov al, [mouse_botoes]
+    and al, 1
+    mov [barra_tarefas_mouse_antes], al
+    xor al, al
+    pop r8
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+; ------------------------------------------------------------
+; janela_dblclick_tick
+; Chamar periodicamente (loop principal) para avançar contador
+; ------------------------------------------------------------
+janela_dblclick_tick:
+    inc dword [janela_loop_counter]
+    ret
+
+; ------------------------------------------------------------
+; janela_titulo_duplo_clique
+; Entrada: EAX = indice janela
+; Saída: AL = 1 se foi duplo clique (e estado resetado)
+; ------------------------------------------------------------
+janela_titulo_duplo_clique:
+    push rbx
+    push rcx
+    push rdx
+    mov ebx, eax
+    xor al, al
+    mov ecx, [janela_loop_counter]
+    cmp dword [janela_dblclick_idx], ebx
+    jne .primeiro
+    mov edx, ecx
+    sub edx, [janela_dblclick_last]
+    cmp edx, JANELA_DBLCLICK_LIMITE
+    ja .primeiro
+    ; duplo clique
+    mov dword [janela_dblclick_idx], 0xFFFFFFFF
+    mov dword [janela_dblclick_last], 0
+    mov al, 1
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+.primeiro:
+    mov [janela_dblclick_idx], ebx
+    mov [janela_dblclick_last], ecx
+    xor al, al
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
 ; ------------------------------------------------------------
 ; desktop_redesenhar
 ; Redesenha fundo, barra, iniciar, relógio, menu (se aberto) e janelas.
@@ -1151,6 +2313,8 @@ janelas_desenhar_todas:
     call janela_ptr
     cmp dword [rsi + J_OFF_ATIVA], 0
     je .next
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .next
     mov eax, ecx
     call janela_desenhar
 .next:
@@ -1165,6 +2329,8 @@ janelas_desenhar_todas:
     call janela_ptr
     cmp dword [rsi + J_OFF_ATIVA], 0
     je .fim
+    cmp dword [rsi + J_OFF_MINIMIZADA], 0
+    jne .fim
     mov eax, [janela_foco]
     call janela_desenhar
 
@@ -1769,6 +2935,11 @@ janela_arrasto_processar_global:
     call janela_ptr
     cmp dword [rsi + J_OFF_ATIVA], 0
     je .cancelar
+    cmp dword [rsi + J_OFF_MAXIMIZADA], 0
+    je .nao_max
+    ; maximizada não move
+    jmp .cancelar
+.nao_max:
 
     mov al, [mouse_botoes]
     and al, 1

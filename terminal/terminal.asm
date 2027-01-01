@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.10.2027
+; MailOS Beta 
 ; Terminal independente (usuário, ring 3)
 ; Arquivo: terminal/terminal.asm
 ; Comunica-se com o núcleo exclusivamente por chamadas de sistema (int 0x80).

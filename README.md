@@ -6,7 +6,7 @@
 
 ## Versão atual
 
-**MailOS Beta v0.2 (compilação 0.10.2027)**
+**MailOS Beta v0.3 (compilação 0.11.2027)**
 
 ## Sobre o projeto
 
@@ -30,6 +30,8 @@ Atualmente, o sistema inicializa por BIOS tradicional (Legacy/El Torito), entra 
 - Terminal gráfico em janela (reutilizando a lógica do terminal original)
 - Instalador em janela gráfica na interface
 - Sistema de janelas gráficas (estilo Windows 95) em Assembly, com foco e arrasto por contorno
+- Botões dinâmicos de programas/janelas abertos na barra de tarefas (minimizar/restaurar/focar)
+- Botão maximizar/restaurar e duplo clique na barra de título para maximizar/restaurar
 - Janela de confirmação de saída ao pressionar `ESC` (Sim/Não/X)
 - Fonte 8x16 própria (bitmap, estilo MS Sans Serif) para textos da interface gráfica
 - Relógio digital real (`HH:MM`) na barra de tarefas (RTC CMOS), com tooltip de data ao passar o mouse

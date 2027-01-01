@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.10.2027
+; MailOS Beta
 ; Interface gráfica independente (usuário, ring 3)
 ; Arquivo: interface/interface.asm
 ; Ambiente gráfico com mouse PS/2 (polling) e cursor estilo Win95.
@@ -286,6 +286,16 @@ inicio_interface:
     jmp .atualizar_relogio
 
 .processar_iniciar_botao:
+    ; Processar clique nos botões de janelas na barra de tarefas
+    call barra_tarefas_processar_mouse
+    cmp al, 1
+    jne .proc_iniciar_menu
+    ; consumido: sincroniza estado do iniciar para evitar clique fantasma
+    mov al, [mouse_botoes]
+    and al, 1
+    mov [iniciar_mouse_antes], al
+    jmp .atualizar_relogio
+.proc_iniciar_menu:
     ; Processar clique/interação do botão Iniciar e menu
     call iniciar_processar_mouse
 
@@ -294,6 +304,8 @@ inicio_interface:
     call relogio_atualizar
     ; Tooltip de data ao passar mouse sobre o relógio
     call relogio_tooltip_atualizar
+    ; expirar duplo clique da barra de título
+    call janela_dblclick_tick
 
 .verificar_tecla:
     ; Verificar tecla sem bloquear
