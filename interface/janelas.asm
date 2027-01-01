@@ -3,7 +3,7 @@
 ; Sistema de janelas (Win95) - renderização, foco, movimento
 ; ============================================================
 
-JANELA_MAX            equ 4
+JANELA_MAX            equ 8
 JANELA_TAM            equ 48
 JANELA_TITULO_ALTURA  equ 20
 
@@ -24,10 +24,12 @@ J_OFF_RES3       equ 44
 ; Tipos
 JANELA_TIPO_SAIDA equ 1
 JANELA_TIPO_DESLIGAR equ 2
+JANELA_TIPO_TERMINAL equ 3
+JANELA_TIPO_INSTALADOR equ 4
 
 ; Cores
 JANELA_COR_FUNDO      equ 0x00C0C0C0
-JANELA_COR_TITULO     equ 0x00000080
+JANELA_COR_TITULO     equ 0x00400080
 JANELA_COR_TITULO_TXT equ 0x00FFFFFF
 JANELA_COR_CLARA      equ 0x00FFFFFF
 JANELA_COR_CINZA      equ 0x00DFDFDF
@@ -50,9 +52,9 @@ janela_drag_ativo: db 0
 janela_drag_pad2: db 0,0,0
 
 ; Buffers para salvar pixels sob o contorno (1px)
-; máximo 400x300
-JANELA_OUTLINE_MAX_W equ 400
-JANELA_OUTLINE_MAX_H equ 300
+; máximo 640x400
+JANELA_OUTLINE_MAX_W equ 640
+JANELA_OUTLINE_MAX_H equ 400
 janela_outline_top:    times JANELA_OUTLINE_MAX_W dd 0
 janela_outline_bottom: times JANELA_OUTLINE_MAX_W dd 0
 janela_outline_left:   times JANELA_OUTLINE_MAX_H dd 0
@@ -61,6 +63,8 @@ janela_outline_right:  times JANELA_OUTLINE_MAX_H dd 0
 ; Strings
 janela_titulo_saida: db 'Sair do MailOS Beta', 0
 janela_titulo_desligar: db 'Desligar o MailOS Beta', 0
+janela_titulo_terminal: db 'Terminal - MailOS Beta', 0
+janela_titulo_instalador: db 'Instalador - MailOS Beta', 0
 janela_msg_saida1:   db 'Deseja realmente sair do MailOS Beta?', 0
 janela_msg_saida2:   db '', 0
 janela_btn_sim:      db 'Sim', 0
@@ -617,7 +621,7 @@ janela_desenhar_texto:
 
 ; ------------------------------------------------------------
 ; janela_desenhar_icone_info
-; Desenha pequeno ícone informativo (azul com 'i')
+; Desenha pequeno ícone informativo (violeta com 'i')
 ; Entrada: EDI=x, ESI=y
 ; ------------------------------------------------------------
 janela_desenhar_icone_info:
@@ -635,8 +639,8 @@ janela_desenhar_icone_info:
     mov r8d, edi
     mov r9d, esi
 
-    ; caixa azul 20x20
-    mov edi, 0x000000AA
+    ; caixa violeta 20x20
+    mov edi, 0x006A00B0
     mov eax, r9d
     mov ebx, 20
     mov ecx, 20
@@ -655,14 +659,14 @@ janela_desenhar_icone_info:
     mov ecx, 1
     mov edx, r8d
     call barra_tarefas_preencher_retangulo
-    mov edi, 0x00000040
+    mov edi, 0x00280050
     mov eax, r9d
     add eax, 19
     mov ebx, 1
     mov ecx, 20
     mov edx, r8d
     call barra_tarefas_preencher_retangulo
-    mov edi, 0x00000040
+    mov edi, 0x00280050
     mov eax, r9d
     mov ebx, 20
     mov ecx, 1
@@ -784,7 +788,7 @@ janela_desenhar:
     mov edx, r11d
     call janela_desenhar_borda_3d
 
-    ; barra de título azul
+    ; barra de título violeta
     mov edi, JANELA_COR_TITULO
     mov eax, r9d
     add eax, 2
@@ -797,8 +801,18 @@ janela_desenhar:
 
     ; título
     cmp r13d, JANELA_TIPO_DESLIGAR
-    jne .titulo_saida
+    jne .titulo_nao_desligar
     lea rsi, [rel janela_titulo_desligar]
+    jmp .titulo_ok
+.titulo_nao_desligar:
+    cmp r13d, JANELA_TIPO_TERMINAL
+    jne .titulo_nao_terminal
+    lea rsi, [rel janela_titulo_terminal]
+    jmp .titulo_ok
+.titulo_nao_terminal:
+    cmp r13d, JANELA_TIPO_INSTALADOR
+    jne .titulo_saida
+    lea rsi, [rel janela_titulo_instalador]
     jmp .titulo_ok
 .titulo_saida:
     lea rsi, [rel janela_titulo_saida]
@@ -858,6 +872,113 @@ janela_desenhar:
     mov ecx, TEXTO_FUNDO_TRANSPARENTE
     call texto_desenhar_char
 
+    ; botões extras para terminal (min/max)
+    mov eax, r12d
+    call janela_ptr
+    cmp dword [rsi + J_OFF_TIPO], JANELA_TIPO_TERMINAL
+    jne .conteudo_por_tipo
+    ; max
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov eax, r8d
+    add eax, r10d
+    sub eax, 38
+    mov ebx, r9d
+    add ebx, 4
+    mov ecx, 16
+    mov edx, 14
+    xor r8b, r8b
+    call janela_desenhar_botao_pequeno
+    ; min
+    mov eax, r12d
+    call janela_ptr
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov eax, r8d
+    add eax, r10d
+    sub eax, 56
+    mov ebx, r9d
+    add ebx, 4
+    mov ecx, 16
+    mov edx, 14
+    xor r8b, r8b
+    call janela_desenhar_botao_pequeno
+    ; símbolo minimizar (_)
+    mov eax, r12d
+    call janela_ptr
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov edi, JANELA_COR_PRETA
+    mov eax, r9d
+    add eax, 14
+    mov ebx, 1
+    mov ecx, 6
+    mov edx, r8d
+    add edx, r10d
+    sub edx, 52
+    call barra_tarefas_preencher_retangulo
+    ; símbolo maximizar (quadrado)
+    mov eax, r12d
+    call janela_ptr
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov edi, JANELA_COR_PRETA
+    mov eax, r9d
+    add eax, 7
+    mov ebx, 1
+    mov ecx, 8
+    mov edx, r8d
+    add edx, r10d
+    sub edx, 34
+    call barra_tarefas_preencher_retangulo
+    mov eax, r12d
+    call janela_ptr
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov edi, JANELA_COR_PRETA
+    mov eax, r9d
+    add eax, 14
+    mov ebx, 1
+    mov ecx, 8
+    mov edx, r8d
+    add edx, r10d
+    sub edx, 34
+    call barra_tarefas_preencher_retangulo
+    mov eax, r12d
+    call janela_ptr
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov edi, JANELA_COR_PRETA
+    mov eax, r9d
+    add eax, 7
+    mov ebx, 8
+    mov ecx, 1
+    mov edx, r8d
+    add edx, r10d
+    sub edx, 34
+    call barra_tarefas_preencher_retangulo
+    mov eax, r12d
+    call janela_ptr
+    mov r8d,  [rsi + J_OFF_X]
+    mov r9d,  [rsi + J_OFF_Y]
+    mov r10d, [rsi + J_OFF_LARGURA]
+    mov edi, JANELA_COR_PRETA
+    mov eax, r9d
+    add eax, 7
+    mov ebx, 8
+    mov ecx, 1
+    mov edx, r8d
+    add edx, r10d
+    sub edx, 27
+    call barra_tarefas_preencher_retangulo
+
+.conteudo_por_tipo:
     ; conteúdo por tipo
     mov eax, r12d
     call janela_ptr
@@ -869,9 +990,21 @@ janela_desenhar:
     jmp .fim
 .conteudo_desligar:
     cmp eax, JANELA_TIPO_DESLIGAR
-    jne .fim
+    jne .conteudo_terminal
     mov eax, r12d
     call app_desligar_desenhar_conteudo
+    jmp .fim
+.conteudo_terminal:
+    cmp eax, JANELA_TIPO_TERMINAL
+    jne .conteudo_instalador
+    mov eax, r12d
+    call terminal_janela_desenhar_conteudo
+    jmp .fim
+.conteudo_instalador:
+    cmp eax, JANELA_TIPO_INSTALADOR
+    jne .fim
+    mov eax, r12d
+    call app_instalador_desenhar_conteudo
 
 .fim:
     pop r15
@@ -1411,4 +1544,266 @@ janela_escurecer_tela:
     pop rcx
     pop rbx
     pop rax
+    ret
+
+; ------------------------------------------------------------
+; janela_hit_titulo_generico
+; EAX=mx EBX=my ECX=idx -> AL=1
+; ------------------------------------------------------------
+janela_hit_titulo_generico:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push r8
+    push r9
+    push r10
+    push r11
+    mov r8d, eax
+    mov r9d, ebx
+    mov eax, ecx
+    call janela_ptr
+    mov r10d, [rsi + J_OFF_X]
+    mov r11d, [rsi + J_OFF_Y]
+    mov edx, [rsi + J_OFF_LARGURA]
+    ; titulo: x+2 .. x+w-60, y+2 .. y+2+20
+    mov eax, r10d
+    add eax, 2
+    cmp r8d, eax
+    jb .nao
+    mov eax, r10d
+    add eax, edx
+    sub eax, 60
+    cmp r8d, eax
+    jae .nao
+    mov eax, r11d
+    add eax, 2
+    cmp r9d, eax
+    jb .nao
+    add eax, JANELA_TITULO_ALTURA
+    cmp r9d, eax
+    jae .nao
+    mov al, 1
+    jmp .fim
+.nao:
+    xor al, al
+.fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+janela_hit_conteudo_generico:
+    ; EAX=mx EBX=my ECX=idx -> AL=1 se dentro da janela
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push r8
+    push r9
+    push r10
+    push r11
+    mov r8d, eax
+    mov r9d, ebx
+    mov eax, ecx
+    call janela_ptr
+    mov r10d, [rsi + J_OFF_X]
+    mov r11d, [rsi + J_OFF_Y]
+    mov ecx, [rsi + J_OFF_LARGURA]
+    mov edx, [rsi + J_OFF_ALTURA]
+    cmp r8d, r10d
+    jb .nao
+    lea eax, [r10d + ecx]
+    cmp r8d, eax
+    jae .nao
+    cmp r9d, r11d
+    jb .nao
+    lea eax, [r11d + edx]
+    cmp r9d, eax
+    jae .nao
+    mov al, 1
+    jmp .fim
+.nao:
+    xor al, al
+.fim:
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    ret
+
+; ------------------------------------------------------------
+; janela_arrasto_processar_global
+; Continua/realiza arrasto por contorno para qualquer janela.
+; Saída: AL=1 se consumiu
+; ------------------------------------------------------------
+janela_arrasto_processar_global:
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    xor r12d, r12d
+    cmp byte [janela_arrastando], 1
+    jne .fim
+    mov eax, [janela_drag_idx]
+    cmp eax, 0xFFFFFFFF
+    je .fim
+    call janela_ptr
+    cmp dword [rsi + J_OFF_ATIVA], 0
+    je .cancelar
+
+    mov al, [mouse_botoes]
+    and al, 1
+    cmp al, 1
+    jne .soltar
+
+    ; mover contorno
+    mov eax, [mouse_x]
+    sub eax, [rsi + J_OFF_DRAG_DX]
+    mov ebx, [mouse_y]
+    sub ebx, [rsi + J_OFF_DRAG_DY]
+    cmp eax, 0
+    jge .dx1
+    xor eax, eax
+.dx1:
+    cmp ebx, 0
+    jge .dy1
+    xor ebx, ebx
+.dy1:
+    mov ecx, [fb_info + 8]
+    sub ecx, 40
+    cmp eax, ecx
+    jle .dx2
+    mov eax, ecx
+.dx2:
+    mov ecx, [fb_info + 16]
+    sub ecx, BARRA_TAREFAS_ALTURA
+    sub ecx, [janela_drag_h]
+    cmp ebx, ecx
+    jle .dy2
+    mov ebx, ecx
+.dy2:
+    cmp ebx, 0
+    jge .dy2b
+    xor ebx, ebx
+.dy2b:
+    cmp eax, [janela_drag_outline_x]
+    jne .move
+    cmp ebx, [janela_drag_outline_y]
+    jne .move
+    mov r12d, 1
+    jmp .fim
+.move:
+    call cursor_ocultar
+    mov eax, [janela_drag_outline_x]
+    mov ebx, [janela_drag_outline_y]
+    mov ecx, [janela_drag_w]
+    mov edx, [janela_drag_h]
+    call janela_outline_restaurar
+    mov eax, [mouse_x]
+    mov r8d, eax
+    mov eax, [janela_drag_idx]
+    call janela_ptr
+    sub r8d, [rsi + J_OFF_DRAG_DX]
+    mov r9d, [mouse_y]
+    sub r9d, [rsi + J_OFF_DRAG_DY]
+    cmp r8d, 0
+    jge .mx1
+    xor r8d, r8d
+.mx1:
+    cmp r9d, 0
+    jge .my1
+    xor r9d, r9d
+.my1:
+    ; limitar abaixo (não sobrepor barra de tarefas)
+    mov ecx, [fb_info + 16]
+    sub ecx, BARRA_TAREFAS_ALTURA
+    sub ecx, [janela_drag_h]
+    cmp r9d, ecx
+    jle .my2
+    mov r9d, ecx
+.my2:
+    cmp r9d, 0
+    jge .my3
+    xor r9d, r9d
+.my3:
+    mov [janela_drag_outline_x], r8d
+    mov [janela_drag_outline_y], r9d
+    mov eax, r8d
+    mov ebx, r9d
+    mov ecx, [janela_drag_w]
+    mov edx, [janela_drag_h]
+    call janela_outline_capturar
+    mov eax, [janela_drag_outline_x]
+    mov ebx, [janela_drag_outline_y]
+    mov ecx, [janela_drag_w]
+    mov edx, [janela_drag_h]
+    call janela_outline_desenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    mov r12d, 1
+    jmp .fim
+
+.soltar:
+    mov byte [janela_arrastando], 0
+    cmp byte [janela_drag_ativo], 0
+    je .sem_outline
+    call cursor_ocultar
+    mov eax, [janela_drag_outline_x]
+    mov ebx, [janela_drag_outline_y]
+    mov ecx, [janela_drag_w]
+    mov edx, [janela_drag_h]
+    call janela_outline_restaurar
+.sem_outline:
+    mov eax, [janela_drag_idx]
+    call janela_ptr
+    mov eax, [janela_drag_outline_x]
+    mov [rsi + J_OFF_X], eax
+    mov eax, [janela_drag_outline_y]
+    mov [rsi + J_OFF_Y], eax
+    mov byte [janela_drag_ativo], 0
+    mov dword [janela_drag_idx], 0xFFFFFFFF
+    call cursor_ocultar
+    call desktop_redesenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    mov r12d, 1
+    jmp .fim
+
+.cancelar:
+    mov byte [janela_arrastando], 0
+    mov byte [janela_drag_ativo], 0
+    mov dword [janela_drag_idx], 0xFFFFFFFF
+
+.fim:
+    mov eax, r12d
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
     ret

@@ -301,7 +301,7 @@ iniciar_desenhar_logo:
     jne .desenhar_bitmap
 
     ; fallback: quadradinho simples se não capturou
-    mov edi, 0x000000AA
+    mov edi, 0x006A00B0
     mov eax, r9d
     mov ebx, INICIAR_LOGO_TAM
     mov ecx, INICIAR_LOGO_TAM
@@ -690,21 +690,54 @@ iniciar_processar_mouse:
     jmp .atualiza_antes
 
 .clique_fora_botao:
-    ; Se menu aberto e clique fora do botão/menu, fecha menu
+    ; Se menu aberto e clique fora do botão/menu/submenu, fecha menu
     cmp byte [menu_iniciar_aberto], 0
     je .atualiza_antes
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call menu_iniciar_ponto_dentro
     cmp al, 1
+    je .clique_dentro_menu
+    ; verificar submenu Programas (se aberto)
+    cmp byte [menu_programas_submenu_aberto], 0
+    je .fecha_menu_fora
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call menu_programas_ponto_dentro
+    cmp al, 1
     jne .fecha_menu_fora
+    ; clique dentro do submenu: item Terminal?
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call menu_programas_item_terminal_hit
+    cmp al, 1
+    jne .clique_item_instalador
+    ; abre Terminal em janela
+    mov byte [iniciar_botao_estado], 0
+    mov byte [iniciar_pressionado], 0
+    call menu_iniciar_fechar
+    call terminal_janela_abrir_ou_focar
+    jmp .atualiza_antes
 
+.clique_item_instalador:
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call menu_programas_item_instalador_hit
+    cmp al, 1
+    jne .atualiza_antes
+    mov byte [iniciar_botao_estado], 0
+    mov byte [iniciar_pressionado], 0
+    call menu_iniciar_fechar
+    call app_instalador_abrir
+    jmp .atualiza_antes
+
+.clique_dentro_menu:
     ; Clique dentro do menu: verificar item "Desligar..."
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call menu_iniciar_item_desligar_hit
     cmp al, 1
-    jne .atualiza_antes
+    jne .clique_item_programas
 
     ; Abre diálogo de desligamento
     mov byte [iniciar_botao_estado], 0
@@ -716,6 +749,16 @@ iniciar_processar_mouse:
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
+    jmp .atualiza_antes
+
+.clique_item_programas:
+    ; Clique em "Programas" abre submenu (hover também abre)
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call menu_iniciar_item_programas_hit
+    cmp al, 1
+    jne .atualiza_antes
+    call menu_programas_abrir
     jmp .atualiza_antes
 
 .fecha_menu_fora:
@@ -796,8 +839,16 @@ iniciar_processar_mouse:
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
+    jmp .atualiza_antes
 
 .atualiza_antes:
+    ; Hover dos itens do menu (Programas/Desligar)
+    cmp byte [menu_iniciar_aberto], 0
+    je .salva_antes
+    call menu_iniciar_atualizar_hover_programas
+    call menu_iniciar_atualizar_hover_desligar
+
+.salva_antes:
     mov al, [mouse_botoes]
     and al, 1
     mov [iniciar_mouse_antes], al

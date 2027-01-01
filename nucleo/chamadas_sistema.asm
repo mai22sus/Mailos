@@ -54,6 +54,7 @@ SYS_INSTALAR_BOOT_DISCO equ 32
 SYS_INSTALAR_SISTEMA_DISCO equ 33
 SYS_DESLIGAR            equ 34
 SYS_REINICIAR           equ 35
+SYS_OBTER_ORIGEM_BOOT   equ 36
 
 chamadas_sistema_inicializar:
     ret
@@ -155,6 +156,8 @@ isr_syscall_80:
     je .sys_desligar
     cmp rax, SYS_REINICIAR
     je .sys_reiniciar
+    cmp rax, SYS_OBTER_ORIGEM_BOOT
+    je .sys_obter_origem_boot
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -571,6 +574,17 @@ isr_syscall_80:
     mov rdi, rcx
     mov rcx, rdx
     call ultrasa_iso_ler_arquivo
+    jmp .retorno
+
+.sys_obter_origem_boot:
+    ; RAX = 1 se boot por disco, 0 caso contrário
+    mov rax, [endereco_info_boot]
+    cmp dword [rax + 44], 0xB007D15C
+    jne .origem_iso
+    mov rax, 1
+    jmp .retorno
+.origem_iso:
+    xor rax, rax
     jmp .retorno
 
 .sys_desligar:

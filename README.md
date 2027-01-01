@@ -6,7 +6,7 @@
 
 ## Versão atual
 
-**MailOS Beta v0.2 (compilação 0.8.2026)**
+**MailOS Beta v0.2 (compilação 0.9.2026)**
 
 ## Sobre o projeto
 
@@ -21,12 +21,15 @@ Atualmente, o sistema inicializa por BIOS tradicional (Legacy/El Torito), entra 
 - Inicialização por BIOS tradicional (El Torito), sem emulação
 - Carregador, núcleo e terminal como componentes separados
 - Terminal em modo usuário com entrada por teclado
-- Comandos do terminal: `ajuda`, `mailos`, `instalar`, `ultra`
+- Comandos do terminal: `ajuda`, `mailos`, `instalar`, `desligar`, `reiniciar`
 - Comando `mailos` para abrir a interface gráfica (binário separado) e voltar ao terminal com `ESC`
 - Mouse PS/2 na interface gráfica (cursor clássico), com driver no núcleo e acesso por chamadas de sistema
 - Decodificador JPEG baseline nativo (Assembly) e exibição do `logo.jpg` ao iniciar a interface
 - Barra de tarefas estilo Windows 95, com botão/menu Iniciar
-- Sistema base de janelas gráficas (estilo Windows 95) em Assembly
+- Menu Iniciar com submenu **Programas** (Terminal e Instalador)
+- Terminal gráfico em janela (reutilizando a lógica do terminal original)
+- Instalador em janela gráfica na interface
+- Sistema de janelas gráficas (estilo Windows 95) em Assembly, com foco e arrasto por contorno
 - Janela de confirmação de saída ao pressionar `ESC` (Sim/Não/X)
 - Fonte 8x16 própria (bitmap, estilo MS Sans Serif) para textos da interface gráfica
 - Relógio digital real (`HH:MM`) na barra de tarefas (RTC CMOS)

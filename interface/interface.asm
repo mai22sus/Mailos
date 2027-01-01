@@ -1,5 +1,5 @@
 ; ============================================================
-; MailOS Beta v0.2 compilação 0.8.2026
+; MailOS Beta v0.2 compilação 0.9.2026
 ; Interface gráfica independente (usuário, ring 3)
 ; Arquivo: interface/interface.asm
 ; Ambiente gráfico com mouse PS/2 (polling) e cursor estilo Win95.
@@ -23,14 +23,23 @@ SYS_ATIVAR_GRAFICO     equ 10
 SYS_DESATIVAR_GRAFICO  equ 11
 
 SYS_CARREGAR_ARQUIVO   equ 15
+SYS_EXECUTAR_INSTALADOR equ 28
+SYS_DISCO_INFO         equ 31
+SYS_INSTALAR_SISTEMA_DISCO equ 33
 SYS_DESLIGAR           equ 34
 SYS_REINICIAR          equ 35
+SYS_OBTER_ORIGEM_BOOT  equ 36
 
 inicio_interface:
     ; Obter informações do framebuffer
     call desenho_carregar_fb_info
     cmp rax, 0
     jne .erro
+
+    ; Detectar origem do boot (para ocultar instalador no disco)
+    mov rax, SYS_OBTER_ORIGEM_BOOT
+    int 0x80
+    mov [origem_boot_disco], al
 
     ; Ativar modo gráfico
     mov rax, SYS_ATIVAR_GRAFICO
@@ -93,6 +102,13 @@ inicio_interface:
     call cursor_atualizar_posicao
 
 .processar_janela:
+    ; continuar arrasto global de janela (outline) se ativo
+    cmp byte [janela_arrastando], 1
+    jne .sem_arrasto_global
+    call janela_arrasto_processar_global
+    cmp al, 1
+    je .atualizar_relogio
+.sem_arrasto_global:
     ; Se janela de desligamento aberta (modal), processar primeiro
     mov eax, JANELA_TIPO_DESLIGAR
     call janela_obter_por_tipo
@@ -105,14 +121,9 @@ inicio_interface:
     cmp eax, 0xFFFFFFFF
     je .processar_iniciar
 
-    ; manter estado do iniciar sincronizado (evita clique falso ao fechar janela)
-    mov al, [mouse_botoes]
-    and al, 1
-    mov [iniciar_mouse_antes], al
-
     ; só processar se houve alteração do mouse (evita flicker)
     cmp byte [mouse_alterado], 0
-    je .atualizar_relogio
+    je .processar_iniciar
 
     call app_saida_processar_mouse
     ; AL=1 redraw/consumiu, AH=acao (0 nada,1 sair,2 fechar/cancelar)
@@ -121,7 +132,7 @@ inicio_interface:
     cmp ah, 2
     je .fechar_saida
     cmp al, 1
-    jne .atualizar_relogio
+    jne .processar_iniciar
     ; redraw leve (janela já está sobre fundo escurecido)
     call cursor_ocultar
     mov eax, JANELA_TIPO_SAIDA
@@ -134,14 +145,12 @@ inicio_interface:
     call cursor_atualizar_posicao
     jmp .atualizar_relogio
 
-.processar_desligar:
-    ; manter estado do iniciar sincronizado
-    mov al, [mouse_botoes]
-    and al, 1
-    mov [iniciar_mouse_antes], al
-
+.processar_instalador:
     cmp byte [mouse_alterado], 0
-    je .atualizar_relogio
+
+.processar_desligar:
+    cmp byte [mouse_alterado], 0
+    je .processar_iniciar
 
     call app_desligar_processar_mouse
     ; AL=1 redraw/consumiu, AH=acao (0 nada,1 confirmar,2 cancelar)
@@ -150,7 +159,7 @@ inicio_interface:
     cmp ah, 2
     je .fechar_desligar
     cmp al, 1
-    jne .atualizar_relogio
+    jne .processar_iniciar
     ; redraw leve (janela já está sobre fundo escurecido)
     call cursor_ocultar
     mov eax, JANELA_TIPO_DESLIGAR
@@ -177,6 +186,10 @@ inicio_interface:
     mov rax, SYS_REINICIAR
     int 0x80
     jmp .sair_interface
+
+.fechar_terminal:
+    call terminal_janela_fechar
+    jmp .atualizar_relogio
 
 .fechar_desligar:
     mov eax, JANELA_TIPO_DESLIGAR
@@ -205,6 +218,73 @@ inicio_interface:
     jmp .atualizar_relogio
 
 .processar_iniciar:
+    ; Janelas normais (terminal/instalador) - respeitar foco
+    mov eax, [janela_foco]
+    cmp eax, 0xFFFFFFFF
+    je .processar_iniciar_botao
+    call janela_ptr
+    mov eax, [rsi + J_OFF_TIPO]
+    cmp eax, JANELA_TIPO_TERMINAL
+    je .proc_term_first
+    cmp eax, JANELA_TIPO_INSTALADOR
+    je .proc_inst_first
+    jmp .proc_term_first
+
+.proc_term_first:
+    call terminal_janela_esta_aberta
+    cmp al, 1
+    jne .proc_inst_second
+    cmp byte [mouse_alterado], 0
+    je .proc_inst_second
+    call terminal_janela_processar_mouse
+    cmp ah, 2
+    je .fechar_terminal
+    cmp al, 1
+    je .atualizar_relogio
+.proc_inst_second:
+    mov eax, JANELA_TIPO_INSTALADOR
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .processar_iniciar_botao
+    cmp byte [mouse_alterado], 0
+    je .processar_iniciar_botao
+    call app_instalador_processar_mouse
+    cmp ah, 2
+    je .fechar_instalador
+    cmp al, 1
+    je .atualizar_relogio
+    jmp .processar_iniciar_botao
+
+.proc_inst_first:
+    mov eax, JANELA_TIPO_INSTALADOR
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .proc_term_second
+    cmp byte [mouse_alterado], 0
+    je .proc_term_second
+    call app_instalador_processar_mouse
+    cmp ah, 2
+    je .fechar_instalador
+    cmp al, 1
+    je .atualizar_relogio
+.proc_term_second:
+    call terminal_janela_esta_aberta
+    cmp al, 1
+    jne .processar_iniciar_botao
+    cmp byte [mouse_alterado], 0
+    je .processar_iniciar_botao
+    call terminal_janela_processar_mouse
+    cmp ah, 2
+    je .fechar_terminal
+    cmp al, 1
+    je .atualizar_relogio
+    jmp .processar_iniciar_botao
+
+.fechar_instalador:
+    call app_instalador_fechar
+    jmp .atualizar_relogio
+
+.processar_iniciar_botao:
     ; Processar clique/interação do botão Iniciar e menu
     call iniciar_processar_mouse
 
@@ -222,7 +302,21 @@ inicio_interface:
     mov rax, SYS_LER_TECLA
     int 0x80
     cmp al, 27
+    je .tecla_esc
+
+    ; se terminal aberto e em foco, enviar tecla para ele
+    mov bl, al
+    call terminal_janela_esta_aberta
+    cmp al, 1
     jne .loop_principal
+    mov eax, [janela_foco]
+    cmp eax, [terminal_janela_idx]
+    jne .loop_principal
+    mov al, bl
+    call terminal_janela_processar_tecla
+    jmp .loop_principal
+
+.tecla_esc:
 
     ; ESC: se janela de desligamento aberta, cancelar
     mov eax, JANELA_TIPO_DESLIGAR
@@ -293,6 +387,8 @@ inicio_interface:
 %include "interface/janelas.asm"
 %include "interface/app_saida.asm"
 %include "interface/app_desligar.asm"
+%include "interface/app_instalador.asm"
+%include "interface/terminal_janela.asm"
 %include "interface/jpg_decodificar.asm"
 %include "interface/jpg_leitor.asm"
 %include "interface/jpg_huffman.asm"
