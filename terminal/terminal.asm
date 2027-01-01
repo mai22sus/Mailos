@@ -81,4 +81,5 @@ terminal_io_obter_origem_boot:
     int 0x80
     ret
 
+
 %include "terminal/core.asm"

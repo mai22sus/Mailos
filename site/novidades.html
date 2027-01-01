@@ -41,6 +41,24 @@
         <div class="noticia">
           <div class="noticia-data">2027</div>
           <div class="noticia-corpo">
+            <h3>MailOS Beta v0.3 (compilação 0.12.2027)</h3>
+            <p>O que mudou no sistema:</p>
+            <ul class="lista-simples">
+              <li>Atualização da identificação de versão/compilação para 0.12.2027 (MailOS Beta v0.3).</li>
+              <li>Modernização da base de hardware (100% Assembly): detecção de memória via E820, varredura PCI, registro modular de dispositivos/drivers e diagnóstico de hardware.</li>
+              <li>Inicialização de timer PIT (IRQ0) e melhorias na base de interrupções/memória (limite de memória baseado no E820, com fallback seguro).</li>
+              <li>Camada de abstração de armazenamento em disco (ATA PIO / AHCI / NVMe / VirtIO / USB-MSD), mantendo ATA PIO como caminho funcional e adicionando fallback AHCI mínimo (polling) quando aplicável.</li>
+              <li>UltraSA reforçado com validações de montagem/bloco e diagnóstico de backend de storage no boot.</li>
+              <li>Início do suporte de rede: detecção PCI de NICs (e1000/RTL8139), driver mínimo e1000 (MMIO/MAC/rings) e base de TX/RX por polling.</li>
+              <li>Syscalls internas de diagnóstico/rede adicionadas ao núcleo (sem novos comandos no terminal).</li>
+              <li>Documentação, README, wiki e site sincronizados com a nova compilação.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="noticia">
+          <div class="noticia-data">2027</div>
+          <div class="noticia-corpo">
             <h3>MailOS Beta v0.3 (compilação 0.11.2027)</h3>
             <p>O que mudou no sistema:</p>
             <ul class="lista-simples">
@@ -214,14 +232,14 @@
     <aside class="lateral">
       <div class="caixa">
         <h3>Versão atual</h3>
-        <p><strong>Beta v0.3</strong><br>Compilação 0.11.2027</p>
+        <p><strong>Beta v0.3</strong><br>Compilação 0.12.2027</p>
       </div>
     </aside>
   </div>
 
   <footer class="rodape">
     <div class="container rodape-conteudo">
-      <p>MailOS Beta v0.3 (compilação 0.11.2027)</p>
+      <p>MailOS Beta v0.3 (compilação 0.12.2027)</p>
       <p>Projeto independente em desenvolvimento.</p>
     </div>
   </footer>

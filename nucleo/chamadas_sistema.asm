@@ -55,6 +55,11 @@ SYS_INSTALAR_SISTEMA_DISCO equ 33
 SYS_DESLIGAR            equ 34
 SYS_REINICIAR           equ 35
 SYS_OBTER_ORIGEM_BOOT   equ 36
+SYS_HARDWARE_RESUMO     equ 37
+SYS_MEMORIA_INFO        equ 38
+SYS_REDE_INFO           equ 39
+SYS_REDE_ENVIAR         equ 40
+SYS_REDE_RECEBER        equ 41
 
 chamadas_sistema_inicializar:
     ret
@@ -158,6 +163,16 @@ isr_syscall_80:
     je .sys_reiniciar
     cmp rax, SYS_OBTER_ORIGEM_BOOT
     je .sys_obter_origem_boot
+    cmp rax, SYS_HARDWARE_RESUMO
+    je .sys_hardware_resumo
+    cmp rax, SYS_MEMORIA_INFO
+    je .sys_memoria_info
+    cmp rax, SYS_REDE_INFO
+    je .sys_rede_info
+    cmp rax, SYS_REDE_ENVIAR
+    je .sys_rede_enviar
+    cmp rax, SYS_REDE_RECEBER
+    je .sys_rede_receber
 
     mov rax, 0xFFFFFFFFFFFFFFFF
     jmp .retorno
@@ -531,7 +546,7 @@ isr_syscall_80:
     xor rax, rax
     jmp .retorno
 .montar_disco:
-    call ata_inicializar
+    call storage_disco_inicializar
     cmp byte [ata_presente], 1
     jne .usa_erro
     mov byte [ultrasa_dispositivo_atual], ULTRASA_DEV_DISCO
@@ -553,7 +568,7 @@ isr_syscall_80:
     xor rax, rax
     jmp .retorno
 .fmt_disco:
-    call ata_inicializar
+    call storage_disco_inicializar
     cmp byte [ata_presente], 1
     jne .usa_erro
     mov byte [ultrasa_dispositivo_atual], ULTRASA_DEV_DISCO
@@ -585,6 +600,44 @@ isr_syscall_80:
     jmp .retorno
 .origem_iso:
     xor rax, rax
+    jmp .retorno
+
+.sys_hardware_resumo:
+    ; RBX = buffer, RCX = tamanho max
+    ; retorna RAX = bytes escritos
+    call hardware_obter_resumo
+    jmp .retorno
+
+.sys_memoria_info:
+    ; RBX = ponteiro para struct (32 bytes)
+    ; +0 u64 total_kb, +8 u64 usable_kb, +16 u64 limite_bytes, +24 u64 alocado_bytes
+    mov rdi, rbx
+    mov rax, [hw_memoria_total_kb]
+    mov [rdi + 0], rax
+    mov rax, [hw_memoria_usable_kb]
+    mov [rdi + 8], rax
+    mov rax, [memoria_limite_superior]
+    mov [rdi + 16], rax
+    mov rax, [total_alocado]
+    mov [rdi + 24], rax
+    xor rax, rax
+    jmp .retorno
+
+.sys_rede_info:
+    ; RBX=buffer, RCX=tam
+    call rede_obter_info
+    jmp .retorno
+
+.sys_rede_enviar:
+    ; RBX=buffer, RCX=tamanho
+    mov rsi, rbx
+    call rede_enviar_frame
+    jmp .retorno
+
+.sys_rede_receber:
+    ; RBX=buffer, RCX=max
+    mov rdi, rbx
+    call rede_receber_frame
     jmp .retorno
 
 .sys_desligar:

@@ -234,6 +234,7 @@ terminal_io_obter_origem_boot:
     int 0x80
     ret
 
+
 ; Incluir core compartilhado (sem comando mailos na janela)
 %define TERMINAL_JANELA 1
 %include "terminal/core.asm"

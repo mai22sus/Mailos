@@ -34,6 +34,9 @@ inicio_nucleo:
     call video_escrever_texto
     call gdt_inicializar
 
+    ; Detectar hardware (E820, PCI, drivers)
+    call hardware_inicializar
+
     ; Inicializar memória
     mov rsi, mensagem_iniciando_memoria
     call video_escrever_texto
@@ -43,6 +46,9 @@ inicio_nucleo:
     mov rsi, mensagem_iniciando_interrupcoes
     call video_escrever_texto
     call interrupcoes_inicializar
+
+    ; Inicializar timer (PIT)
+    call timer_inicializar
 
     ; Inicializar teclado
     mov rsi, mensagem_iniciando_teclado
@@ -57,8 +63,12 @@ inicio_nucleo:
     call video_escrever_texto
     call chamadas_sistema_inicializar
 
+    ; Inicializar rede (base)
+    call rede_inicializar
+
     ; Inicializar UltraSA (sistema de arquivos)
     call ultrasa_inicializar
+    call storage_diagnostico_boot
 
     ; Se boot por disco, terminal já foi carregado pelo stage2
     mov rax, [endereco_info_boot]
@@ -108,7 +118,9 @@ mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
 ; Inclusões de módulos do núcleo
 ; ------------------------------------------------------------
 %include "nucleo/video.asm"
+%include "nucleo/hardware.asm"
 %include "nucleo/memoria.asm"
+%include "nucleo/timer.asm"
 %include "nucleo/gdt.asm"
 %include "nucleo/interrupcoes.asm"
 %include "nucleo/teclado.asm"
@@ -116,4 +128,6 @@ mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
 %include "nucleo/chamadas_sistema.asm"
 %include "nucleo/disco_iso9660.asm"
 %include "nucleo/carregador_terminal.asm"
+%include "nucleo/ahci.asm"
+%include "nucleo/rede.asm"
 %include "nucleo/ultrasa.asm"

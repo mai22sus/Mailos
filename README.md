@@ -6,7 +6,7 @@
 
 ## Versão atual
 
-**MailOS Beta v0.3 (compilação 0.11.2027)**
+**MailOS Beta v0.3 (compilação 0.12.2027)**
 
 ## Sobre o projeto
 
@@ -37,6 +37,9 @@ Atualmente, o sistema inicializa por BIOS tradicional (Legacy/El Torito), entra 
 - Relógio digital real (`HH:MM`) na barra de tarefas (RTC CMOS), com tooltip de data ao passar o mouse
 - **UltraSA (Ultra Sistema de Arquivos)**: sistema de arquivos próprio do MailOS (inspirado em conceitos do ISO 9660), com backend em RAM (volátil), camada de abstração para disco ATA (persistente) e compatibilidade de leitura com ISO 9660
 - **Instalador em modo texto** (programa separado, comando `instalar`): formata volume UltraSA e copia arquivos do MailOS da ISO para o `disco.img`
+- **Base moderna de hardware (100% Assembly)**: mapa de memória E820, varredura PCI, registro modular de dispositivos/drivers e timer PIT
+- **Storage modular**: abstração de backends de disco (ATA PIO funcional + fallback AHCI mínimo, com detecção de NVMe/VirtIO/USB)
+- **Base inicial de rede**: detecção PCI de NICs (e1000/RTL8139) e driver mínimo e1000 (MMIO/MAC/RX-TX polling)
 
 ## interface (Inspirado no Windows 95 - para mais informaçoes acessar LICENSE)
 

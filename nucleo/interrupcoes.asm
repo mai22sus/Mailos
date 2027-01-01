@@ -54,6 +54,12 @@ interrupcoes_inicializar:
     jmp .configurar_irqs_loop
 
 .configurar_teclado:
+    ; IRQ0 (timer) = vetor 32
+    mov rax, isr_irq0_timer
+    mov rbx, 32
+    mov cl, 0x8E
+    call idt_configurar_entrada
+
     ; IRQ1 (teclado) = vetor 33
     mov rax, isr_irq1_teclado
     mov rbx, 33
@@ -145,9 +151,9 @@ pic_remapear:
     out PIC1_DADOS, al
     out PIC2_DADOS, al
 
-    ; mascarar todos exceto teclado (IRQ1) e cascade (IRQ2) no PIC1
+    ; mascarar todos exceto timer (IRQ0), teclado (IRQ1) e cascade (IRQ2) no PIC1
     ; e liberar IRQ12 no PIC2 (mouse)
-    mov al, 0xF9        ; 11111001 (IRQ1 e IRQ2 liberados)
+    mov al, 0xF8        ; 11111000 (IRQ0, IRQ1 e IRQ2 liberados)
     out PIC1_DADOS, al
     mov al, 0xEF        ; 11101111 (IRQ12 liberado)
     out PIC2_DADOS, al
@@ -178,6 +184,24 @@ isr_irq_padrao:
     ; IRQs de slave têm handlers específicos quando necessários.
     mov al, 0x20
     out PIC1_COMANDO, al
+    pop rax
+    iretq
+
+isr_irq0_timer:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    call timer_tick
+    mov al, 0x20
+    out PIC1_COMANDO, al
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
     pop rax
     iretq
 

@@ -58,6 +58,9 @@ inicio:
     ; habilitar A20 antes de qualquer coisa
     call habilitar_a20
 
+    ; Coletar mapa de memória E820
+    call coletar_e820
+
     ; carregar NUCLEO para 0x10000 (real mode)
     mov si, msg_nucleo
     call print
@@ -128,6 +131,48 @@ habilitar_a20:
     in al, 0x92
     or al, 00000010b
     out 0x92, al
+    ret
+
+; ------------------------------------------------------------
+; coletar_e820 (real mode) -> 0x0000:0x8000
+; ------------------------------------------------------------
+coletar_e820:
+    pushad
+    push es
+    push ds
+    xor ax, ax
+    mov es, ax
+    mov di, 0x0508
+    mov dword [es:0x0500], 0
+    mov dword [es:0x0504], 0
+    xor ebx, ebx
+    xor bp, bp
+.next:
+    mov eax, 0xE820
+    mov ecx, 24
+    mov edx, 0x534D4150
+    int 0x15
+    jc .done
+    cmp eax, 0x534D4150
+    jne .done
+    cmp ecx, 20
+    jb .skip
+    cmp ecx, 24
+    jae .size_ok
+    mov dword [es:di + 20], 1
+.size_ok:
+    add di, 24
+    inc bp
+    cmp bp, 32
+    jae .done
+.skip:
+    cmp ebx, 0
+    jne .next
+.done:
+    mov [es:0x0500], bp
+    pop ds
+    pop es
+    popad
     ret
 
 erro_disco:

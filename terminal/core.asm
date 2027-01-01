@@ -174,6 +174,7 @@ terminal_processar_linha:
     call terminal_io_reiniciar
     ret
 
+
 .desconhecido:
     mov rbx, mensagem_comando_nao_encontrado
     mov rcx, mensagem_comando_nao_encontrado_fim - mensagem_comando_nao_encontrado
@@ -225,7 +226,7 @@ comparar_string:
 ; ------------------------------------------------------------
 mensagem_boas_vindas:
     db '========================================', 10
-    db ' MailOS Beta v0.3 compilacao 0.11.2027', 10
+    db ' MailOS Beta v0.3 compilacao 0.12.2027', 10
     db '========================================', 10
     db 'Digite "ajuda" para ver comandos disponiveis.', 10, 10
 mensagem_boas_vindas_fim:

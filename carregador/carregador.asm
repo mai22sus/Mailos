@@ -48,6 +48,9 @@ inicio_carregador:
     ; Habilitar A20
     call habilitar_a20
 
+    ; Coletar mapa de memória E820 (para o núcleo)
+    call coletar_e820
+
     ; Carregar Descritor de Volume Primário (LBA 16)
     mov eax, 16
     mov cx, 1
@@ -200,6 +203,55 @@ habilitar_a20:
     mov al, 0xDF
     out 0x60, al
     pop ax
+    ret
+
+; ------------------------------------------------------------
+; Rotina: coletar_e820
+; Coleta mapa de memória via INT 15h AX=E820h
+; Armazena em 0x0000:0x8000:
+;   dd contagem
+;   dd 0
+;   entradas de 24 bytes (base64,len64,type32,acpi32)
+; ------------------------------------------------------------
+coletar_e820:
+    pushad
+    push es
+    push ds
+    xor ax, ax
+    mov es, ax
+    mov dword [es:0x0500], 0
+    mov dword [es:0x0504], 0
+    mov di, 0x0508
+    xor ebx, ebx
+    xor bp, bp              ; contador
+    mov edx, 0x534D4150     ; 'SMAP'
+.next:
+    mov eax, 0xE820
+    mov ecx, 24
+    mov edx, 0x534D4150
+    int 0x15
+    jc .done
+    cmp eax, 0x534D4150
+    jne .done
+    cmp ecx, 20
+    jb .skip
+    ; normalizar para 24 bytes
+    cmp ecx, 24
+    jae .size_ok
+    mov dword [es:di + 20], 1
+.size_ok:
+    add di, 24
+    inc bp
+    cmp bp, 32
+    jae .done
+.skip:
+    cmp ebx, 0
+    jne .next
+.done:
+    mov [es:0x0500], bp
+    pop ds
+    pop es
+    popad
     ret
 
 ; ------------------------------------------------------------
@@ -677,7 +729,7 @@ modo_protegido_32:
     ; PDPT[2] -> PD2 (0x5000)
     mov eax, 0x00005007
     mov [edi + 16], eax
-    ; PDPT[3] -> PD3 (0x6000)
+    ; PDPT[3] -> PD3 (0x0500)
     mov eax, 0x00006007
     mov [edi + 24], eax
 

@@ -33,6 +33,14 @@ ULTRASA_DEV_RAM          equ 1
 ULTRASA_DEV_DISCO        equ 2
 ULTRASA_DEV_ISO9660      equ 3
 
+; Backends de armazenamento em disco (seleção interna)
+STORAGE_BACKEND_NENHUM   equ 0
+STORAGE_BACKEND_ATA_PIO  equ 1
+STORAGE_BACKEND_AHCI     equ 2
+STORAGE_BACKEND_NVME     equ 3
+STORAGE_BACKEND_VIRTIO   equ 4
+STORAGE_BACKEND_USBMSD   equ 5
+
 ; Endereço do disco RAM (supervisor, dentro dos primeiros 2MB)
 ULTRASA_RAM_BASE         equ 0x00180000
 ULTRASA_RAM_TAMANHO      equ (ULTRASA_BLOCOS_RAM * ULTRASA_TAMANHO_BLOCO)
@@ -78,6 +86,10 @@ ata_presente:                   db 0
 ata_ja_inicializado:            db 0
 ata_drive:                      db 0xE0    ; master LBA
 
+; Backend de disco selecionado
+storage_backend_disco:          db STORAGE_BACKEND_NENHUM
+storage_backend_nome:           db 'nenhum',0,0,0,0,0,0,0,0,0,0
+
 ; ISO9660 (compatibilidade de leitura)
 ultrasa_iso_lba_raiz:           dd 0
 ultrasa_iso_tamanho_raiz:       dd 0
@@ -88,6 +100,45 @@ msg_ultrasa_ram_ok:             db 'MailOS Nucleo: UltraSA (RAM) montado.', 10, 
 msg_ultrasa_disco_ok:           db 'MailOS Nucleo: UltraSA (Disco) montado.', 10, 0
 msg_ultrasa_disco_nao:          db 'MailOS Nucleo: UltraSA disco nao encontrado, usando RAM.', 10, 0
 msg_ultrasa_iso_ok:             db 'MailOS Nucleo: ISO9660 disponivel (leitura).', 10, 0
+msg_storage_ata:                db 'MailOS Nucleo: Storage disco ATA PIO pronto.', 10, 0
+msg_storage_ahci:               db 'MailOS Nucleo: Storage disco AHCI pronto.', 10, 0
+msg_storage_none:               db 'MailOS Nucleo: Nenhum disco persistente ativo (RAM/ISO disponiveis).', 10, 0
+msg_storage_detectado:          db 'MailOS Nucleo: Controladores storage detectados (driver I/O pendente para alguns).', 10, 0
+
+; ------------------------------------------------------------
+; storage_diagnostico_boot
+; Mostra estado de storage/controladores (sem ativar I/O destrutivo).
+; ------------------------------------------------------------
+storage_diagnostico_boot:
+    push rsi
+    cmp byte [storage_backend_disco], STORAGE_BACKEND_ATA_PIO
+    je .ata
+    cmp byte [storage_backend_disco], STORAGE_BACKEND_AHCI
+    je .ahci
+    mov rsi, msg_storage_none
+    call video_escrever_texto
+    ; se PCI detectou controladores sem backend ativo
+    cmp byte [hw_drv_ahci], 1
+    je .detectado
+    cmp byte [hw_drv_nvme], 1
+    je .detectado
+    cmp byte [hw_drv_virtio_blk], 1
+    je .detectado
+    jmp .fim
+.detectado:
+    mov rsi, msg_storage_detectado
+    call video_escrever_texto
+    jmp .fim
+.ata:
+    mov rsi, msg_storage_ata
+    call video_escrever_texto
+    jmp .fim
+.ahci:
+    mov rsi, msg_storage_ahci
+    call video_escrever_texto
+.fim:
+    pop rsi
+    ret
 
 ; ------------------------------------------------------------
 ; ultrasa_inicializar
@@ -351,10 +402,15 @@ ultrasa_ler_bloco:
     push rsi
     push rdi
 
+    ; validação básica de bloco
+    cmp eax, 0xFFFFFFFF
+    je .erro
+
     cmp byte [ultrasa_dispositivo_atual], ULTRASA_DEV_RAM
     je .ram
     cmp byte [ultrasa_dispositivo_atual], ULTRASA_DEV_DISCO
     je .disco
+.erro:
     stc
     jmp .fim
 
@@ -376,11 +432,11 @@ ultrasa_ler_bloco:
     add ebx, ULTRASA_DISCO_LBA_BASE
     mov eax, ebx
     lea rdi, [ultrasa_buffer_bloco]
-    call ata_ler_setor
+    call storage_disco_ler_setor
     jc .fim
     add eax, 1
     lea rdi, [ultrasa_buffer_bloco + 512]
-    call ata_ler_setor
+    call storage_disco_ler_setor
     jc .fim
     clc
     jmp .fim
@@ -400,10 +456,14 @@ ultrasa_escrever_bloco:
     push rsi
     push rdi
 
+    cmp eax, 0xFFFFFFFF
+    je .erro
+
     cmp byte [ultrasa_dispositivo_atual], ULTRASA_DEV_RAM
     je .ram
     cmp byte [ultrasa_dispositivo_atual], ULTRASA_DEV_DISCO
     je .disco
+.erro:
     stc
     jmp .fim
 
@@ -423,11 +483,11 @@ ultrasa_escrever_bloco:
     add ebx, ULTRASA_DISCO_LBA_BASE
     mov eax, ebx
     lea rsi, [ultrasa_buffer_bloco]
-    call ata_escrever_setor
+    call storage_disco_escrever_setor
     jc .fim
     add eax, 1
     lea rsi, [ultrasa_buffer_bloco + 512]
-    call ata_escrever_setor
+    call storage_disco_escrever_setor
     jc .fim
     clc
 
@@ -455,6 +515,12 @@ ultrasa_montar:
     call ultrasa_buffer_para_sb
     call ultrasa_validar_magic
     jc .erro
+    cmp word [ultrasa_sb_versao], ULTRASA_VERSAO
+    jne .erro
+    cmp word [ultrasa_sb_tamanho_bloco], ULTRASA_TAMANHO_BLOCO
+    jne .erro
+    cmp dword [ultrasa_sb_total_blocos], 0
+    je .erro
     mov byte [ultrasa_montado], 1
     clc
     jmp .fim
@@ -2090,6 +2156,62 @@ ultrasa_iso_nome_dir: times 64 db 0
 ultrasa_iso_nome_arq: times 64 db 0
 
 ; ------------------------------------------------------------
+; Camada de abstração de storage em disco (setor 512 bytes)
+; Seleciona backend real disponível (ATA PIO por enquanto).
+; ------------------------------------------------------------
+storage_disco_inicializar:
+    push rax
+    ; Tentar ATA PIO (implementado e funcional)
+    call ata_inicializar
+    cmp byte [ata_presente], 1
+    jne .tenta_ahci
+    mov byte [storage_backend_disco], STORAGE_BACKEND_ATA_PIO
+    mov byte [hw_drv_ata_pio], 1
+    pop rax
+    ret
+.tenta_ahci:
+    ; Fallback: AHCI mínimo (somente se inicialização completa funcionar)
+    call ahci_inicializar
+    jc .nenhum
+    cmp byte [ahci_presente], 1
+    jne .nenhum
+    mov byte [storage_backend_disco], STORAGE_BACKEND_AHCI
+    mov byte [hw_drv_ahci], 1
+    mov byte [ata_presente], 1      ; compat: indica disco disponível
+    pop rax
+    ret
+.nenhum:
+    mov byte [storage_backend_disco], STORAGE_BACKEND_NENHUM
+    pop rax
+    ret
+
+storage_disco_ler_setor:
+    ; EAX=LBA, RDI=buffer
+    cmp byte [storage_backend_disco], STORAGE_BACKEND_ATA_PIO
+    je .ata
+    cmp byte [storage_backend_disco], STORAGE_BACKEND_AHCI
+    je .ahci
+    stc
+    ret
+.ata:
+    jmp ata_ler_setor
+.ahci:
+    jmp ahci_ler_setor
+
+storage_disco_escrever_setor:
+    ; EAX=LBA, RSI=buffer
+    cmp byte [storage_backend_disco], STORAGE_BACKEND_ATA_PIO
+    je .ata
+    cmp byte [storage_backend_disco], STORAGE_BACKEND_AHCI
+    je .ahci
+    stc
+    ret
+.ata:
+    jmp ata_escrever_setor
+.ahci:
+    jmp ahci_escrever_setor
+
+; ------------------------------------------------------------
 ; ATA PIO (disco persistente) - LBA28, 1 setor 512 bytes
 ; ------------------------------------------------------------
 ata_inicializar:
@@ -2133,6 +2255,7 @@ ata_inicializar:
     mov byte [ata_drive], 0xE0
     mov byte [ata_presente], 1
     mov byte [ata_ja_inicializado], 1
+    mov byte [hw_drv_ata_pio], 1
     jmp .fim_ok
 
 .pm_slave:
@@ -2161,6 +2284,7 @@ ata_inicializar:
     mov byte [ata_drive], 0xF0
     mov byte [ata_presente], 1
     mov byte [ata_ja_inicializado], 1
+    mov byte [hw_drv_ata_pio], 1
     jmp .fim_ok
 
 .nenhum:
