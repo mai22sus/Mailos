@@ -2,34 +2,34 @@
   "format": "mailos-pac-manifest-v1",
   "project": {
     "name": "MailOS",
-    "version": "0.15.2027",
+    "version": "0.16.2027",
     "release_url": "https://github.com/mai22sus/Mailos/releases",
     "source": "https://github.com/mai22sus/Mailos"
   },
-  "updated_utc": "2027-01-02T00:10:03Z",
-  "source_commit": "local-dev",
+  "updated_utc": "2027-01-02T10:37:04Z",
+  "source_commit": "1fb542d",
   "packages": [
     {
       "id": "mailos-sistema-completo",
       "name": "MailOS Sistema Completo",
-      "version": "0.15.2027",
-      "release": "MailOS Beta v0.3 compilacao 0.15.2027",
+      "version": "0.16.2027",
+      "release": "MailOS Beta v0.4 compilacao 0.16.2027",
       "type": "full",
       "description": "Pacote completo do MailOS Beta (nucleo, carregador, terminal, interface, instalador, scripts e recursos essenciais).",
-      "compatibility": "MailOS Beta v0.3 x86_64 BIOS/Legacy",
+      "compatibility": "MailOS Beta v0.4 x86_64 BIOS/Legacy",
       "dependencies": [],
       "source": "https://github.com/mai22sus/Mailos",
       "release_url": "https://github.com/mai22sus/Mailos/releases",
-      "source_commit": "local-dev",
-      "file_count": 65,
-      "payload_sha256": "0959ceadf6da8ce9b686156d5cba25c0306520cd13de2b0bd5c4c25ea219208b",
-      "metadata_sha256": "202ff30a55c95ef99a18f35529347141ab3ba56c66eb8f51263dac1dc3bb717f",
-      "filetable_sha256": "ac06e219af1cbddf54c24a150f7fd86e57ed30882ce094be69ffbb3ac44a82a7",
-      "package_sha256": "5925f561aa5a7ff0d6e670bfccfe836cf21a51e1ad8e204c1dc68277fddeb846",
-      "size": 1114130,
+      "source_commit": "1fb542d",
+      "file_count": 67,
+      "payload_sha256": "51f5aa9737d3a68603fbbe50441a7038ee8113cb0058fdddd66b49d40fae63d5",
+      "metadata_sha256": "c8a87d9bcdce7d791afb8954c0977fa9848f8c9d53b551e1d7381ba010efafa8",
+      "filetable_sha256": "e95a02783ec4cb20ba7d319ae397a6ac63e707810f736469e0914622dfc76f36",
+      "package_sha256": "50933755a1e5abedba8c08dbb8f6cd07876640832c886e69dcc8093c655c79c4",
+      "size": 1174356,
       "format": "MPACv1",
-      "filename": "mailos-sistema-completo-0.15.2027.pac",
-      "generated_utc": "2027-01-02T00:10:03Z"
+      "filename": "mailos-sistema-completo-0.16.2027.pac",
+      "generated_utc": "2027-01-02T10:37:04Z"
     }
   ]
 }

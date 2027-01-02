@@ -2,7 +2,7 @@
 set -u
 
 # ============================================================
-# MailOS Beta v0.3 compilação 0.15.2027
+# MailOS Beta v0.4 compilação 0.16.2027
 # Script de compilação automatizada
 # ============================================================
 
@@ -62,7 +62,7 @@ compilar_componente() {
 gerar_iso() {
     mensagem "Organizando arquivos da ISO..."
 
-    if [ ! -f "$DIRETORIO_SAIDA/inicializacao/CARREGADOR" ] || [ ! -f "$DIRETORIO_SAIDA/NUCLEO" ] || [ ! -f "$DIRETORIO_SAIDA/programas/TERMINAL" ] || [ ! -f "$DIRETORIO_SAIDA/programas/INSTALADOR" ]; then
+    if [ ! -f "$DIRETORIO_SAIDA/inicializacao/CARREGADOR" ] || [ ! -f "$DIRETORIO_SAIDA/NUCLEO" ] || [ ! -f "$DIRETORIO_SAIDA/programas/TERMINAL" ] || [ ! -f "$DIRETORIO_SAIDA/programas/INSTALADOR" ] || [ ! -f "$DIRETORIO_SAIDA/programas/PAC" ]; then
         erro "Falha ao organizar arquivos para a ISO."
         exit 1
     fi
@@ -167,7 +167,7 @@ gerar_pacote_local() {
 }
 
 principal() {
-    mensagem "Iniciando compilação do MailOS Beta v0.3 compilação 0.15.2027..."
+    mensagem "Iniciando compilação do MailOS Beta v0.4 compilação 0.16.2027..."
     mensagem "Diretório do projeto: $RAIZ_PROJETO"
 
     verificar_ferramenta nasm
@@ -181,6 +181,7 @@ principal() {
     compilar_componente "terminal" "$RAIZ_PROJETO/terminal/terminal.asm" "$DIRETORIO_SAIDA/programas/TERMINAL"
     compilar_componente "interface gráfica" "$RAIZ_PROJETO/interface/interface.asm" "$DIRETORIO_SAIDA/interface/INTERFACE"
     compilar_componente "instalador" "$RAIZ_PROJETO/instalador/instalador.asm" "$DIRETORIO_SAIDA/programas/INSTALADOR"
+    compilar_componente "gerenciador PAC" "$RAIZ_PROJETO/pac/pac.asm" "$DIRETORIO_SAIDA/programas/PAC"
 
     if [ -f "$RAIZ_PROJETO/logo.jpg" ]; then
         cp "$RAIZ_PROJETO/logo.jpg" "$DIRETORIO_SAIDA/imagens/logo.jpg"

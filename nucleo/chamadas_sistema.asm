@@ -406,7 +406,7 @@ isr_syscall_80:
     jne .carregar_arquivo_iso
     cmp dword [lba_raiz_kernel], 0
     jne .carregar_arquivo_iso
-    ; fallback: carregar logo.jpg do disco (LBA 896)
+    ; fallback: carregar logo.jpg do disco (LBA 1536)
     push rbx
     push rcx
     push rdx
@@ -420,7 +420,7 @@ isr_syscall_80:
     mov rdi, rbx
     mov r8, [rdi + 32]      ; dest
     mov r9d, 332            ; setores (~170KB)
-    mov eax, 896            ; LBA logo
+    mov eax, 1536           ; LBA logo
 .logo_loop:
     cmp r9d, 0
     je .logo_ok

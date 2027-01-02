@@ -29,6 +29,10 @@ SYS_INSTALAR_SISTEMA_DISCO equ 33
 SYS_DESLIGAR           equ 34
 SYS_REINICIAR          equ 35
 SYS_OBTER_ORIGEM_BOOT  equ 36
+SYS_HARDWARE_RESUMO    equ 37
+SYS_MEMORIA_INFO       equ 38
+SYS_REDE_INFO          equ 39
+SYS_PACOTES_ORIGEM_URL equ 42
 
 inicio_interface:
     ; Obter informações do framebuffer
@@ -229,6 +233,8 @@ inicio_interface:
     je .proc_term_first
     cmp eax, JANELA_TIPO_INSTALADOR
     je .proc_inst_first
+    cmp eax, JANELA_TIPO_PAC
+    je .proc_pac_first
     jmp .proc_term_first
 
 .proc_term_first:
@@ -246,14 +252,26 @@ inicio_interface:
     mov eax, JANELA_TIPO_INSTALADOR
     call janela_obter_por_tipo
     cmp eax, 0xFFFFFFFF
-    je .processar_iniciar_botao
+    je .proc_pac_second
     cmp byte [mouse_alterado], 0
-    je .processar_iniciar_botao
+    je .proc_pac_second
     call app_instalador_processar_mouse
     cmp ah, 2
     je .fechar_instalador
     cmp al, 1
     je .atualizar_relogio
+.proc_pac_second:
+    mov eax, JANELA_TIPO_PAC
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .processar_iniciar_botao
+    cmp byte [mouse_alterado], 0
+    je .processar_iniciar_botao
+    call app_pac_processar_mouse
+    cmp ah, 2
+    je .fechar_pac
+    cmp al, 1
+    je .redesenhar_pac
     jmp .processar_iniciar_botao
 
 .proc_inst_first:
@@ -271,18 +289,61 @@ inicio_interface:
 .proc_term_second:
     call terminal_janela_esta_aberta
     cmp al, 1
-    jne .processar_iniciar_botao
+    jne .proc_pac_third
     cmp byte [mouse_alterado], 0
-    je .processar_iniciar_botao
+    je .proc_pac_third
     call terminal_janela_processar_mouse
     cmp ah, 2
     je .fechar_terminal
     cmp al, 1
     je .atualizar_relogio
+.proc_pac_third:
+    mov eax, JANELA_TIPO_PAC
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .processar_iniciar_botao
+    cmp byte [mouse_alterado], 0
+    je .processar_iniciar_botao
+    call app_pac_processar_mouse
+    cmp ah, 2
+    je .fechar_pac
+    cmp al, 1
+    je .redesenhar_pac
     jmp .processar_iniciar_botao
+
+.proc_pac_first:
+    mov eax, JANELA_TIPO_PAC
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .proc_term_first
+    cmp byte [mouse_alterado], 0
+    je .proc_term_first
+    call app_pac_processar_mouse
+    cmp ah, 2
+    je .fechar_pac
+    cmp al, 1
+    je .redesenhar_pac
+    ; se nao consumiu, deixa cair para outras janelas/botoes
+    jmp .proc_term_first
 
 .fechar_instalador:
     call app_instalador_fechar
+    jmp .atualizar_relogio
+
+.redesenhar_pac:
+    call cursor_ocultar
+    mov eax, JANELA_TIPO_PAC
+    call janela_obter_por_tipo
+    cmp eax, 0xFFFFFFFF
+    je .atualizar_relogio
+    call janela_desenhar
+    mov eax, [mouse_x]
+    mov ebx, [mouse_y]
+    call cursor_atualizar_posicao
+    jmp .atualizar_relogio
+
+.fechar_pac:
+    call app_pac_fechar
     jmp .atualizar_relogio
 
 .processar_iniciar_botao:
@@ -387,6 +448,9 @@ inicio_interface:
     mov rax, SYS_SAIR_PROGRAMA
     int 0x80
 
+; origem_boot_disco já definido em terminal/core.asm (incluído via terminal_janela.asm)
+app_pac_tmp_buf: times 64 db 0
+
 %include "interface/cores.asm"
 %include "interface/desenho.asm"
 %include "interface/font.asm"
@@ -404,6 +468,7 @@ inicio_interface:
 %include "interface/app_desligar.asm"
 %include "interface/app_instalador.asm"
 %include "interface/terminal_janela.asm"
+%include "interface/app_pac.asm"
 %include "interface/jpg_decodificar.asm"
 %include "interface/jpg_leitor.asm"
 %include "interface/jpg_huffman.asm"

@@ -496,10 +496,6 @@ menu_programas_obter_posicao:
 
     mov ecx, MENU_PROGRAMAS_LARGURA
     mov edx, MENU_PROGRAMAS_ALTURA
-    cmp byte [origem_boot_disco], 1
-    jne .altura_ok
-    mov edx, 32
-.altura_ok:
 
     ; Ajuste simples para não sair da tela (direita/baixo)
     ; Se x + largura > fb_largura => reposiciona para a esquerda do menu
@@ -620,9 +616,6 @@ menu_programas_item_instalador_hit:
     push r9
     push r10
     push r11
-
-    cmp byte [origem_boot_disco], 1
-    je .nao
 
     mov r8d, eax
     mov r9d, ebx
@@ -1433,11 +1426,14 @@ menu_programas_desenhar:
 
     ; Item "Terminal"
     call menu_programas_desenhar_item_terminal
-    ; Item "Instalador" (oculto no boot por disco)
+    ; Item 2: Instalador (RAM) / PAC (disco)
     cmp byte [origem_boot_disco], 1
-    je .sem_instalador
+    jne .item2_instalador
+    call menu_programas_desenhar_item_pac
+    jmp .item2_fim
+.item2_instalador:
     call menu_programas_desenhar_item_instalador
-.sem_instalador:
+.item2_fim:
 
 .fim:
     pop r11
@@ -1524,6 +1520,7 @@ menu_programas_redesenhar_item_terminal:
 
 ; ------------------------------------------------------------
 ; menu_programas_redesenhar_item_instalador
+; (item 2: Instalador no RAM, PAC no disco)
 ; ------------------------------------------------------------
 menu_programas_redesenhar_item_instalador:
     push rax
@@ -1541,7 +1538,13 @@ menu_programas_redesenhar_item_instalador:
     mov r9d, ebx
     mov r10d, ecx
     mov r11d, edx
+    cmp byte [origem_boot_disco], 1
+    jne .inst
+    call menu_programas_desenhar_item_pac
+    jmp .pos
+.inst:
     call menu_programas_desenhar_item_instalador
+.pos:
     mov eax, [mouse_x]
     mov ebx, [mouse_y]
     call cursor_atualizar_posicao
@@ -1991,11 +1994,174 @@ menu_iniciar_desenhar_icone_desligar:
 menu_iniciar_texto_programas: db 'Programas'
 menu_iniciar_texto_programas_fim:
 
+; ------------------------------------------------------------
+; menu_programas_desenhar_icone_pac
+; Entrada: EDI=x, ESI=y (topo do ícone 16x16)
+; Ícone simples de pacote
+; ------------------------------------------------------------
+menu_programas_desenhar_icone_pac:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rdi
+    push rsi
+    push r8
+    push r9
+
+    mov r8d, edi
+    mov r9d, esi
+
+    ; caixa
+    mov edi, 0x00D4A05A
+    mov eax, r9d
+    add eax, 3
+    mov ebx, 11
+    mov ecx, 14
+    mov edx, r8d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo
+
+    ; tampa
+    mov edi, 0x00B07030
+    mov eax, r9d
+    add eax, 2
+    mov ebx, 3
+    mov ecx, 16
+    mov edx, r8d
+    call barra_tarefas_preencher_retangulo
+
+    ; fita vertical
+    mov edi, 0x00F0D060
+    mov eax, r9d
+    add eax, 2
+    mov ebx, 12
+    mov ecx, 2
+    mov edx, r8d
+    add edx, 7
+    call barra_tarefas_preencher_retangulo
+
+    ; contorno
+    mov edi, 0x00000000
+    mov eax, r9d
+    add eax, 2
+    mov ebx, 1
+    mov ecx, 16
+    mov edx, r8d
+    call barra_tarefas_preencher_retangulo
+    mov edi, 0x00000000
+    mov eax, r9d
+    add eax, 13
+    mov ebx, 1
+    mov ecx, 16
+    mov edx, r8d
+    call barra_tarefas_preencher_retangulo
+
+    pop r9
+    pop r8
+    pop rsi
+    pop rdi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
+; ------------------------------------------------------------
+; menu_programas_desenhar_item_pac
+; Entrada: R8D=x submenu, R9D=y submenu, R10D=largura, R11D=altura
+; ------------------------------------------------------------
+menu_programas_desenhar_item_pac:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+
+    mov r12d, r8d
+    mov r13d, r9d
+
+    ; retângulo do item (slot 2)
+    mov eax, r13d
+    add eax, MENU_PROGRAMAS_ITEM2_YOFF
+    mov ebx, MENU_PROGRAMAS_ITEM_ALTURA
+    mov ecx, r10d
+    sub ecx, 8
+    mov edx, r12d
+    add edx, 4
+
+    cmp byte [menu_programas_item2_hover], 1
+    je .selecionado
+    mov edi, MENU_INICIAR_COR_FUNDO
+    jmp .pinta_fundo
+.selecionado:
+    mov edi, MENU_INICIAR_COR_SELECAO
+.pinta_fundo:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    call barra_tarefas_preencher_retangulo
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+
+    ; ícone
+    mov edi, r12d
+    add edi, 10
+    mov esi, r13d
+    add esi, MENU_PROGRAMAS_ITEM2_YOFF + 6
+    call menu_programas_desenhar_icone_pac
+
+    ; texto
+    lea rsi, [rel menu_programas_texto_pac]
+    mov edx, menu_programas_texto_pac_fim - menu_programas_texto_pac
+    mov edi, r12d
+    add edi, 34
+    mov r9d, r13d
+    add r9d, MENU_PROGRAMAS_ITEM2_YOFF + 6
+    cmp byte [menu_programas_item2_hover], 1
+    je .txt_sel
+    mov ebx, MENU_INICIAR_COR_PRETO
+    mov ecx, TEXTO_FUNDO_TRANSPARENTE
+    call texto_desenhar_string
+    jmp .fim
+.txt_sel:
+    mov ebx, MENU_INICIAR_COR_TEXTO_SELECAO
+    mov ecx, TEXTO_FUNDO_TRANSPARENTE
+    call texto_desenhar_string
+
+.fim:
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    ret
+
 menu_programas_texto_terminal: db 'Terminal'
 menu_programas_texto_terminal_fim:
 
 menu_programas_texto_instalador: db 'Instalador'
 menu_programas_texto_instalador_fim:
+
+menu_programas_texto_pac: db 'PAC'
+menu_programas_texto_pac_fim:
 
 menu_iniciar_texto_desligar: db 'Desligar...'
 menu_iniciar_texto_desligar_fim:

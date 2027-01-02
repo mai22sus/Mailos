@@ -634,4 +634,4 @@ https_get_base:
 
 http_s_get:  db 'GET ',0
 http_s_h1:   db ' HTTP/1.1',13,10,'Host: ',0
-http_s_tail: db 13,10,'User-Agent: MailOS/0.15.2027',13,10,'Accept: */*',13,10,'Connection: close',13,10,13,10,0
+http_s_tail: db 13,10,'User-Agent: MailOS/0.16.2027',13,10,'Accept: */*',13,10,'Connection: close',13,10,13,10,0

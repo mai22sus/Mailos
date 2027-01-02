@@ -29,6 +29,7 @@ JANELA_TIPO_SAIDA equ 1
 JANELA_TIPO_DESLIGAR equ 2
 JANELA_TIPO_TERMINAL equ 3
 JANELA_TIPO_INSTALADOR equ 4
+JANELA_TIPO_PAC equ 5
 
 ; Cores
 JANELA_COR_FUNDO      equ 0x00C0C0C0
@@ -76,6 +77,7 @@ janela_titulo_saida: db 'Sair do MailOS Beta', 0
 janela_titulo_desligar: db 'Desligar o MailOS Beta', 0
 janela_titulo_terminal: db 'Terminal - MailOS Beta', 0
 janela_titulo_instalador: db 'Instalador - MailOS Beta', 0
+janela_titulo_pac: db 'MailOS Gerenciador PAC', 0
 janela_msg_saida1:   db 'Deseja realmente sair do MailOS Beta?', 0
 janela_msg_saida2:   db '', 0
 janela_btn_sim:      db 'Sim', 0
@@ -831,8 +833,13 @@ janela_desenhar:
     jmp .titulo_ok
 .titulo_nao_terminal:
     cmp r13d, JANELA_TIPO_INSTALADOR
-    jne .titulo_saida
+    jne .titulo_nao_instalador
     lea rsi, [rel janela_titulo_instalador]
+    jmp .titulo_ok
+.titulo_nao_instalador:
+    cmp r13d, JANELA_TIPO_PAC
+    jne .titulo_saida
+    lea rsi, [rel janela_titulo_pac]
     jmp .titulo_ok
 .titulo_saida:
     lea rsi, [rel janela_titulo_saida]
@@ -892,11 +899,15 @@ janela_desenhar:
     mov ecx, TEXTO_FUNDO_TRANSPARENTE
     call texto_desenhar_char
 
-    ; botões extras para terminal (min/max)
+    ; botões extras para terminal/pac (min/max)
     mov eax, r12d
     call janela_ptr
     cmp dword [rsi + J_OFF_TIPO], JANELA_TIPO_TERMINAL
-    jne .conteudo_por_tipo
+    je .botoes_minmax
+    cmp dword [rsi + J_OFF_TIPO], JANELA_TIPO_PAC
+    je .botoes_minmax
+    jmp .conteudo_por_tipo
+.botoes_minmax:
     ; max
     mov r8d,  [rsi + J_OFF_X]
     mov r9d,  [rsi + J_OFF_Y]
@@ -1022,9 +1033,15 @@ janela_desenhar:
     jmp .fim
 .conteudo_instalador:
     cmp eax, JANELA_TIPO_INSTALADOR
-    jne .fim
+    jne .conteudo_pac
     mov eax, r12d
     call app_instalador_desenhar_conteudo
+    jmp .fim
+.conteudo_pac:
+    cmp eax, JANELA_TIPO_PAC
+    jne .fim
+    mov eax, r12d
+    call app_pac_desenhar_conteudo
 
 .fim:
     pop r15
@@ -1071,8 +1088,13 @@ janela_obter_titulo:
     jmp .fim
 .t2:
     cmp eax, JANELA_TIPO_INSTALADOR
-    jne .t3
+    jne .t2b
     lea rsi, [rel janela_titulo_instalador]
+    jmp .fim
+.t2b:
+    cmp eax, JANELA_TIPO_PAC
+    jne .t3
+    lea rsi, [rel janela_titulo_pac]
     jmp .fim
 .t3:
     lea rsi, [rel janela_titulo_saida]
@@ -1476,7 +1498,7 @@ barra_tarefas_desenhar_icone_janela:
 
 .ic_inst:
     cmp r8d, JANELA_TIPO_INSTALADOR
-    jne .ic_desligar
+    jne .ic_pac
     ; instalador: caixa azul com seta
     mov edi, 0x000000A8
     mov eax, r10d
@@ -1486,7 +1508,6 @@ barra_tarefas_desenhar_icone_janela:
     mov edx, r9d
     add edx, 1
     call barra_tarefas_preencher_retangulo_raw
-    ; seta branca para baixo
     mov edi, 0x00FFFFFF
     mov eax, r10d
     add eax, 4
@@ -1518,6 +1539,44 @@ barra_tarefas_desenhar_icone_janela:
     mov ecx, 2
     mov edx, r9d
     add edx, 7
+    call barra_tarefas_preencher_retangulo_raw
+    jmp .ic_fim
+
+.ic_pac:
+    cmp r8d, JANELA_TIPO_PAC
+    jne .ic_desligar
+    ; PAC: caixa verde (pacote)
+    mov edi, 0x00008040
+    mov eax, r10d
+    add eax, 1
+    mov ebx, 14
+    mov ecx, 14
+    mov edx, r9d
+    add edx, 1
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 4
+    mov ebx, 2
+    mov ecx, 8
+    mov edx, r9d
+    add edx, 4
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 4
+    mov ebx, 8
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 4
+    call barra_tarefas_preencher_retangulo_raw
+    mov edi, 0x00FFFFFF
+    mov eax, r10d
+    add eax, 10
+    mov ebx, 8
+    mov ecx, 2
+    mov edx, r9d
+    add edx, 4
     call barra_tarefas_preencher_retangulo_raw
     jmp .ic_fim
 

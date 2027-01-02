@@ -570,6 +570,7 @@ msg_linha_limpa_fim:
 lista_arquivos:
     db 'NUCLEO', 0
     db 'PROGRAMAS/TERMINAL', 0
+    db 'PROGRAMAS/PAC', 0
     db 'INTERFACE/INTERFACE', 0
     db 0
 

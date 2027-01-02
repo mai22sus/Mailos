@@ -809,8 +809,8 @@ carregar_interface_do_disco:
     cmp byte [ata_presente], 1
     jne .erro
 
-    mov eax, 320                ; LBA inicial da interface no disco
-    mov ecx, 512                ; setores (256KB)
+    mov eax, 480                ; LBA inicial da interface no disco
+    mov ecx, 768                ; setores (384KB)
     mov rdi, ENDERECO_CARREGAMENTO_INTERFACE
 .ler_setor:
     cmp ecx, 0
@@ -863,8 +863,8 @@ carregar_instalador_do_disco:
     cmp byte [ata_presente], 1
     jne .erro
 
-    mov eax, 224                ; LBA inicial do instalador no disco
-    mov ecx, 128                ; setores (64KB)
+    mov eax, 352                ; LBA inicial do instalador no disco
+    mov ecx, 256                ; setores (128KB)
     mov rdi, ENDERECO_CARREGAMENTO_INTERFACE
 .ler_setor:
     cmp ecx, 0

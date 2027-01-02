@@ -6,13 +6,13 @@ ORG 0x7E00
 %define ENDERECO_NUCLEO_ALTO          0x00100000
 %define ENDERECO_TERMINAL_ALTO        0x00200000
 %define NUCLEO_TMP_LINEAR             0x00010000
-%define TERMINAL_TMP_LINEAR           0x00020000
+%define TERMINAL_TMP_LINEAR           0x00040000
 %define NUCLEO_TMP_SEG                0x1000
-%define TERMINAL_TMP_SEG              0x2000
+%define TERMINAL_TMP_SEG              0x4000
 
 NUCLEO_LBA       equ 32
-NUCLEO_SETORES   equ 128
-TERMINAL_LBA     equ 160
+NUCLEO_SETORES   equ 256
+TERMINAL_LBA     equ 288
 TERMINAL_SETORES equ 64
 
 inicio:

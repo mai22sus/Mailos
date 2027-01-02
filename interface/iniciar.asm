@@ -728,6 +728,11 @@ iniciar_processar_mouse:
     mov byte [iniciar_botao_estado], 0
     mov byte [iniciar_pressionado], 0
     call menu_iniciar_fechar
+    cmp byte [origem_boot_disco], 1
+    jne .abre_instalador
+    call app_pac_abrir
+    jmp .atualiza_antes
+.abre_instalador:
     call app_instalador_abrir
     jmp .atualiza_antes
 

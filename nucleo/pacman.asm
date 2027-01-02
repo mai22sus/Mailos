@@ -116,9 +116,9 @@ times (PAC_MAX_CAMINHO - ($ - pacman_dir_log)) db 0
 ; Identificacao do produto/compatibilidade esperada
 pacman_produto_nome:            db 'MailOS', 0
 times (PAC_MAX_NOME - ($ - pacman_produto_nome)) db 0
-pacman_produto_versao:          db '0.15.2027', 0
+pacman_produto_versao:          db '0.16.2027', 0
 times (PAC_MAX_VERSAO - ($ - pacman_produto_versao)) db 0
-pacman_produto_compativel:      db 'MailOS Beta v0.3 x86_64 BIOS/Legacy', 0
+pacman_produto_compativel:      db 'MailOS Beta v0.4 x86_64 BIOS/Legacy', 0
 times (96 - ($ - pacman_produto_compativel)) db 0
 
 ; Buffers internos (parse/validacao)
@@ -495,7 +495,7 @@ pacman_verificar_compatibilidade:
     lea rdi, [pacman_produto_compativel]
     call pacman_strcmp
     je .ok
-    ; aceitar tambem prefixo "MailOS Beta v0.3" (compatibilidade de serie)
+    ; aceitar tambem prefixo "MailOS Beta v0.4" (compatibilidade de serie)
     pop rdi
     pop rsi
     push rsi

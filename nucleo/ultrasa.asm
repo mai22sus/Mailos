@@ -2583,8 +2583,8 @@ ultrasa_formatar_disco:
 ; Grava MBR/stage2/nucleo/terminal no disco (área reservada de boot)
 ; Saída: CF=0 ok
 ; ------------------------------------------------------------
-BOOT_BUFFER equ 0x00030000
-BOOT_BUFFER_MAX equ 262144
+BOOT_BUFFER equ 0x00120000
+BOOT_BUFFER_MAX equ 393216
 
 ultrasa_instalar_boot_disco:
     push rax
@@ -2637,30 +2637,30 @@ ultrasa_instalar_boot_disco:
     jc .erro
 
     ; NUCLEO -> LBA 32
+    call ultrasa_zerar_boot_buffer
     lea rsi, [nome_boot_nucleo]
     mov rdi, BOOT_BUFFER
     mov rcx, BOOT_BUFFER_MAX
     call ultrasa_iso_ler_arquivo
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
-    mov r8d, eax
     mov eax, 32
     mov rsi, BOOT_BUFFER
-    mov ecx, r8d
+    mov ecx, 131072
     call ultrasa_escrever_buffer_setores
     jc .erro
 
-    ; TERMINAL -> LBA 160
+    ; TERMINAL -> LBA 288
+    call ultrasa_zerar_boot_buffer
     lea rsi, [nome_boot_terminal]
     mov rdi, BOOT_BUFFER
     mov rcx, BOOT_BUFFER_MAX
     call ultrasa_iso_ler_arquivo
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
-    mov r8d, eax
-    mov eax, 160
+    mov eax, 288
     mov rsi, BOOT_BUFFER
-    mov ecx, r8d
+    mov ecx, 65536
     call ultrasa_escrever_buffer_setores
     jc .erro
 
@@ -2722,6 +2722,19 @@ ultrasa_escrever_buffer_setores:
     pop rdx
     pop rcx
     pop rbx
+    pop rax
+    ret
+
+ultrasa_zerar_boot_buffer:
+    push rax
+    push rcx
+    push rdi
+    mov rdi, BOOT_BUFFER
+    mov rcx, BOOT_BUFFER_MAX/8
+    xor rax, rax
+    rep stosq
+    pop rdi
+    pop rcx
     pop rax
     ret
 
@@ -2874,58 +2887,58 @@ ultrasa_instalar_sistema_disco:
     jc .erro
 
     ; ---- NUCLEO ----
+    call ultrasa_zerar_boot_buffer
     lea rsi, [nome_boot_nucleo]
     mov rdi, BOOT_BUFFER
     mov rcx, BOOT_BUFFER_MAX
     call ultrasa_iso_ler_arquivo
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
-    mov r8d, eax
     mov eax, 32
     mov rsi, BOOT_BUFFER
-    mov ecx, r8d
+    mov ecx, 131072
     call ultrasa_escrever_buffer_setores
     jc .erro
 
     ; ---- TERMINAL ----
+    call ultrasa_zerar_boot_buffer
     lea rsi, [nome_boot_terminal]
     mov rdi, BOOT_BUFFER
     mov rcx, BOOT_BUFFER_MAX
     call ultrasa_iso_ler_arquivo
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
-    mov r8d, eax
-    mov eax, 160
+    mov eax, 288
     mov rsi, BOOT_BUFFER
-    mov ecx, r8d
+    mov ecx, 65536
     call ultrasa_escrever_buffer_setores
     jc .erro
 
     ; ---- INSTALADOR (blob para boot por disco) ----
+    call ultrasa_zerar_boot_buffer
     lea rsi, [nome_iso_instalador]
     mov rdi, BOOT_BUFFER
     mov rcx, BOOT_BUFFER_MAX
     call ultrasa_iso_ler_arquivo
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
-    mov r8d, eax
-    mov eax, 224
+    mov eax, 352
     mov rsi, BOOT_BUFFER
-    mov ecx, r8d
+    mov ecx, 131072
     call ultrasa_escrever_buffer_setores
     jc .erro
 
     ; ---- INTERFACE (blob para boot por disco) ----
+    call ultrasa_zerar_boot_buffer
     lea rsi, [nome_boot_interface]
     mov rdi, BOOT_BUFFER
     mov rcx, BOOT_BUFFER_MAX
     call ultrasa_iso_ler_arquivo
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
-    mov r8d, eax
-    mov eax, 320
+    mov eax, 480
     mov rsi, BOOT_BUFFER
-    mov ecx, r8d
+    mov ecx, 393216
     call ultrasa_escrever_buffer_setores
     jc .erro
 
@@ -2937,7 +2950,7 @@ ultrasa_instalar_sistema_disco:
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .erro
     mov r8d, eax
-    mov eax, 832
+    mov eax, 1280
     mov rsi, BOOT_BUFFER
     mov ecx, r8d
     call ultrasa_escrever_buffer_setores
@@ -2951,7 +2964,7 @@ ultrasa_instalar_sistema_disco:
     cmp rax, 0xFFFFFFFFFFFFFFFF
     je .logo_fim
     mov r8d, eax
-    mov eax, 896
+    mov eax, 1536
     mov rsi, BOOT_BUFFER
     mov ecx, r8d
     call ultrasa_escrever_buffer_setores

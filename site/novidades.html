@@ -25,7 +25,7 @@
         <li><a class="ativo" href="novidades.html">Novidades</a></li>
         <li><a href="download.html">Download</a></li>
         <li><a href="wiki.html">Wiki</a></li>
-        <li><a href="status.html">Status</a></li>
+        <li><a href="licenca.html">Licença</a></li>
       </ul>
     </div>
   </div>
@@ -38,6 +38,29 @@
       </section>
 
       <section class="bloco">
+        <div class="noticia">
+          <div class="noticia-data">2027</div>
+          <div class="noticia-corpo">
+            <h3>MailOS Beta v0.4 (compilação 0.16.2027)</h3>
+            <p>O que mudou no sistema:</p>
+            <ul class="lista-simples">
+              <li>Atualização da identificação de versão/compilação para 0.16.2027 (MailOS Beta v0.4).</li>
+              <li><strong>MailOS Gerenciador PAC (GUI)</strong> na interface gráfica (janela estilo Win95), integrado no menu <strong>Programas &gt; PAC</strong> (somente instalação em disco; indisponível em sessão RAM).</li>
+              <li>Interface do PAC com abas <strong>Disponíveis / Instalados / Downloads / Pendentes / Histórico</strong>, seleção por item (estilo rádio/quadradinho), separação por linhas e botões por contexto (Atualizar/Baixar/Instalar/Desinstalar/Excluir conforme a aba).</li>
+              <li>Fluxo de pacote preparado com separação de estados (baixado/pendente/instalado), atualização por seção e bloqueio de desinstalação para o <strong>sistema completo</strong>.</li>
+              <li>Programa <code>PAC</code> incluído como binário separado em <code>/programas/PAC</code> na ISO (além do módulo GUI da interface).</li>
+              <li>Correção do boot/instalação em disco para suportar os binários atuais: alinhamento do layout fixo (stage2/loader/UltraSA), tamanhos de carga/cópia e buffer seguro, evitando corrupção/exception ao abrir a interface após instalar no disco.</li>
+              <li>Correção do fallback de carregamento do <code>logo.jpg</code> no boot por disco (LBA do layout novo).</li>
+            </ul>
+            <p>O que mudou no site e na documentação:</p>
+            <ul class="lista-simples">
+              <li>Wiki reorganizada (Home como índice, navegação entre páginas e links corrigidos para o formato do GitHub Wiki).</li>
+              <li>Site atualizado: seção Status removida e página de Licença adicionada (com conteúdo da licença); capturas de tela adicionadas na página inicial.</li>
+              <li>README, wiki e site sincronizados com a nova compilação.</li>
+            </ul>
+          </div>
+        </div>
+
         <div class="noticia">
           <div class="noticia-data">2027</div>
           <div class="noticia-corpo">
@@ -277,14 +300,14 @@
     <aside class="lateral">
       <div class="caixa">
         <h3>Versão atual</h3>
-        <p><strong>Beta v0.3</strong><br>Compilação 0.15.2027</p>
+        <p><strong>Beta v0.4</strong><br>Compilação 0.16.2027</p>
       </div>
     </aside>
   </div>
 
   <footer class="rodape">
     <div class="container rodape-conteudo">
-      <p>MailOS Beta v0.3 (compilação 0.15.2027)</p>
+      <p>MailOS Beta v0.4 (compilação 0.16.2027)</p>
       <p>Projeto independente em desenvolvimento.</p>
     </div>
   </footer>
