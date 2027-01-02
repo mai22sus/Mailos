@@ -1,0 +1,35 @@
+{
+  "format": "mailos-pac-manifest-v1",
+  "project": {
+    "name": "MailOS",
+    "version": "0.15.2027",
+    "release_url": "https://github.com/mai22sus/Mailos/releases",
+    "source": "https://github.com/mai22sus/Mailos"
+  },
+  "updated_utc": "2027-01-02T00:10:03Z",
+  "source_commit": "local-dev",
+  "packages": [
+    {
+      "id": "mailos-sistema-completo",
+      "name": "MailOS Sistema Completo",
+      "version": "0.15.2027",
+      "release": "MailOS Beta v0.3 compilacao 0.15.2027",
+      "type": "full",
+      "description": "Pacote completo do MailOS Beta (nucleo, carregador, terminal, interface, instalador, scripts e recursos essenciais).",
+      "compatibility": "MailOS Beta v0.3 x86_64 BIOS/Legacy",
+      "dependencies": [],
+      "source": "https://github.com/mai22sus/Mailos",
+      "release_url": "https://github.com/mai22sus/Mailos/releases",
+      "source_commit": "local-dev",
+      "file_count": 65,
+      "payload_sha256": "0959ceadf6da8ce9b686156d5cba25c0306520cd13de2b0bd5c4c25ea219208b",
+      "metadata_sha256": "202ff30a55c95ef99a18f35529347141ab3ba56c66eb8f51263dac1dc3bb717f",
+      "filetable_sha256": "ac06e219af1cbddf54c24a150f7fd86e57ed30882ce094be69ffbb3ac44a82a7",
+      "package_sha256": "5925f561aa5a7ff0d6e670bfccfe836cf21a51e1ad8e204c1dc68277fddeb846",
+      "size": 1114130,
+      "format": "MPACv1",
+      "filename": "mailos-sistema-completo-0.15.2027.pac",
+      "generated_utc": "2027-01-02T00:10:03Z"
+    }
+  ]
+}

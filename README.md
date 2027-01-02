@@ -6,7 +6,7 @@
 
 ## Versão atual
 
-**MailOS Beta v0.3 (compilação 0.14.2027)**
+**MailOS Beta v0.3 (compilação 0.15.2027)**
 
 ## Sobre o projeto
 
@@ -40,6 +40,7 @@ Atualmente, o sistema inicializa por BIOS tradicional (Legacy/El Torito), entra 
 - **Base moderna de hardware (100% Assembly)**: mapa de memória E820, varredura PCI, registro modular de dispositivos/drivers e timer PIT
 - **Storage modular**: abstração de backends de disco (ATA PIO funcional + fallback AHCI mínimo, com detecção de NVMe/VirtIO/USB)
 - **Rede + pilha TCP/IP/TLS/HTTPS (base)**: driver e1000 (MMIO/MAC/RX-TX polling), TCP/IP (ARP/IPv4/ICMP/UDP/TCP), HTTP sobre TCP e base TLS/HTTPS (SNI, handshake, SHA-256/HMAC/AES-128, RSA big-int/modexp e ECDHE P-256)
+- **MailOS Gerenciador PAC (etapa 1, infraestrutura interna/inativa)**: formato próprio `.pac` (MPAC), manifesto centralizado, verificação de integridade/compatibilidade/dependências, base para assinatura, preparação de staging/rollback e origem oficial em GitHub Releases (sem download/instalação/atualização automática nesta etapa)
 
 ## interface (Inspirado no Windows 95 - para mais informaçoes acessar LICENSE)
 

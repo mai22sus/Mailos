@@ -141,3 +141,4 @@ mensagem_erro_disco_nucleo:    db 'ERRO: falha ao ler disco no nucleo.', 10, 0
 %include "nucleo/rsa_ecc.asm"
 %include "nucleo/tls_https.asm"
 %include "nucleo/ultrasa.asm"
+%include "nucleo/pacman.asm"

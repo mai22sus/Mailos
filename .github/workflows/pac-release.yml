@@ -1,0 +1,156 @@
+name: MailOS Gerenciador PAC - Gerar e Publicar
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'carregador/**'
+      - 'nucleo/**'
+      - 'terminal/**'
+      - 'interface/**'
+      - 'instalador/**'
+      - 'site/**'
+      - 'compilar.sh'
+      - 'README.md'
+      - 'LICENSE'
+      - 'logo.jpg'
+      - 'ferramentas/pac/**'
+      - '.github/workflows/pac-release.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pac-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish-pac:
+    name: Gerar e publicar pacotes .pac alterados
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Obter manifesto anterior (release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pacotes/gerados
+          # Usa o manifesto publicado no release como base de comparacao (evita republicar pacote inalterado)
+          if gh release view mailos-pac >/dev/null 2>&1; then
+            gh release download mailos-pac -p manifesto.json -D pacotes/gerados/base --clobber || true
+          fi
+          if [ -f pacotes/gerados/base/manifesto.json ]; then
+            cp pacotes/gerados/base/manifesto.json pacotes/manifesto.release.json
+            echo "Manifesto base carregado do release."
+          else
+            # Primeira publicacao (ou release sem manifesto): usar base vazia para publicar os pacotes.
+            printf '%s\n' '{"format":"mailos-pac-manifest-v1","packages":[]}' > pacotes/manifesto.release.json
+            echo "Sem manifesto anterior no release; usando base vazia (primeira publicacao)."
+          fi
+
+      - name: Gerar pacotes .pac (somente alterados)
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pacotes/gerados
+          BASE_MANIFEST="pacotes/manifesto.json"
+          if [ -f pacotes/manifesto.release.json ]; then
+            BASE_MANIFEST="pacotes/manifesto.release.json"
+          fi
+
+          python3 ferramentas/pac/pac_tool.py build \
+            --root . \
+            --spec ferramentas/pac/pacotes.json \
+            --out pacotes/gerados \
+            --manifest "${BASE_MANIFEST}" \
+            --source-commit "${GITHUB_SHA}"
+
+          # Copia manifesto resultante para local padrao para upload
+          if [ "${BASE_MANIFEST}" != "pacotes/manifesto.json" ]; then
+            cp "${BASE_MANIFEST}" pacotes/manifesto.json
+          fi
+
+          CHANGED_COUNT=$(python3 -c "import json; r=json.load(open('pacotes/gerados/build-report.json')); print(len(r.get('changed',[])))")
+          echo "changed_count=${CHANGED_COUNT}" >> "$GITHUB_OUTPUT"
+
+          if [ "$CHANGED_COUNT" -eq 0 ]; then
+            echo "Nenhum pacote .pac alterado. Nada sera publicado."
+            exit 0
+          fi
+
+          echo "Pacotes alterados:"
+          python3 -c "import json; r=json.load(open('pacotes/gerados/build-report.json')); [print('-', p['filename'], p['package_sha256']) for p in r.get('changed',[])]"
+
+      - name: Publicar pacotes alterados no GitHub Releases
+        if: steps.build.outputs.changed_count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="mailos-pac"
+          TITLE="MailOS Gerenciador PAC"
+          NOTES="Pacotes .pac do MailOS (publicacao automatica). Origem oficial: https://github.com/mai22sus/Mailos/releases"
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --latest=false
+          fi
+
+          # Publicar apenas pacotes alterados (sem republicar inalterados)
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          report = json.load(open('pacotes/gerados/build-report.json'))
+          changed = report.get('changed', [])
+          if not changed:
+              print('Nada para publicar.')
+              sys.exit(0)
+          for pkg in changed:
+              path = os.path.join('pacotes/gerados', pkg['filename'])
+              if not os.path.exists(path):
+                  print('Arquivo nao encontrado:', path)
+                  sys.exit(1)
+              print('Enviando asset alterado:', path)
+              subprocess.check_call(['gh', 'release', 'upload', 'mailos-pac', path, '--clobber'])
+          # Atualiza manifesto como asset de referencia (metadado central)
+          subprocess.check_call(['gh', 'release', 'upload', 'mailos-pac', 'pacotes/manifesto.json', '--clobber'])
+          PY
+
+      - name: Resumo
+        shell: bash
+        run: |
+          echo "## MailOS Gerenciador PAC" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f pacotes/gerados/build-report.json ]; then
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          r=json.load(open('pacotes/gerados/build-report.json'))
+          changed=r.get('changed',[])
+          unchanged=r.get('unchanged',[])
+          print(f"- Pacotes alterados: **{len(changed)}**")
+          print(f"- Pacotes inalterados (nao republicados): **{len(unchanged)}**")
+          if changed:
+              print('')
+              print('### Publicados')
+              for p in changed:
+                  print(f"- `{p['filename']}` (sha256: `{p['package_sha256']}`)")
+          if unchanged:
+              print('')
+              print('### Inalterados')
+              for p in unchanged:
+                  print(f"- `{p['id']}` ({p['version']})")
+          PY
+          fi

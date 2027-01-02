@@ -1,0 +1,35 @@
+{
+  "project": {
+    "name": "MailOS",
+    "version": "0.15.2027",
+    "release_url": "https://github.com/mai22sus/Mailos/releases",
+    "source": "https://github.com/mai22sus/Mailos"
+  },
+  "packages": [
+    {
+      "id": "mailos-sistema-completo",
+      "name": "MailOS Sistema Completo",
+      "version": "0.15.2027",
+      "release": "MailOS Beta v0.3 compilacao 0.15.2027",
+      "type": "full",
+      "description": "Pacote completo do MailOS Beta (nucleo, carregador, terminal, interface, instalador, scripts e recursos essenciais).",
+      "compatibility": "MailOS Beta v0.3 x86_64 BIOS/Legacy",
+      "dependencies": [],
+      "source": "https://github.com/mai22sus/Mailos",
+      "release_url": "https://github.com/mai22sus/Mailos/releases",
+      "files": [
+        "compilar.sh",
+        "LICENSE",
+        "README.md",
+        "logo.jpg",
+        "carregador",
+        "nucleo",
+        "terminal",
+        "interface",
+        "instalador",
+        "site",
+        "ferramentas/pac"
+      ]
+    }
+  ]
+}

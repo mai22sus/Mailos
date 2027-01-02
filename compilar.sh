@@ -2,7 +2,7 @@
 set -u
 
 # ============================================================
-# MailOS Beta v0.3 compilação 0.14.2027
+# MailOS Beta v0.3 compilação 0.15.2027
 # Script de compilação automatizada
 # ============================================================
 
@@ -128,8 +128,46 @@ gerar_iso() {
     fi
 }
 
+gerar_pacote_local() {
+    local ferramenta_pac="$RAIZ_PROJETO/ferramentas/pac/pac_tool.py"
+    local spec_pac="$RAIZ_PROJETO/ferramentas/pac/pacotes.json"
+    local saida_pac="$RAIZ_PROJETO/pacotes/gerados"
+    local manifesto_pac="$RAIZ_PROJETO/pacotes/manifesto.json"
+
+    if [ ! -f "$ferramenta_pac" ] || [ ! -f "$spec_pac" ]; then
+        mensagem "Gerenciador PAC: ferramenta/spec não encontrada; pulando geração do .pac."
+        return 0
+    fi
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        erro "python3 não encontrado; não foi possível gerar o pacote .pac."
+        exit 1
+    fi
+
+    mensagem "Gerando/substituindo pacote .pac local (sem publicar)..."
+    mkdir -p "$saida_pac"
+
+    local commit_local
+    commit_local="$(git -C "$RAIZ_PROJETO" rev-parse --short HEAD 2>/dev/null || echo local-dev)"
+
+    python3 "$ferramenta_pac" build \
+        --root "$RAIZ_PROJETO" \
+        --spec "$spec_pac" \
+        --out "$saida_pac" \
+        --manifest "$manifesto_pac" \
+        --source-commit "$commit_local" \
+        --force
+    local codigo=$?
+    if [ $codigo -ne 0 ]; then
+        erro "Falha ao gerar o pacote .pac."
+        exit 1
+    fi
+
+    mensagem "Pacote .pac gerado/substituído em: $saida_pac (sem publicação)."
+}
+
 principal() {
-    mensagem "Iniciando compilação do MailOS Beta v0.3 compilação 0.14.2027..."
+    mensagem "Iniciando compilação do MailOS Beta v0.3 compilação 0.15.2027..."
     mensagem "Diretório do projeto: $RAIZ_PROJETO"
 
     verificar_ferramenta nasm
@@ -153,6 +191,8 @@ principal() {
     fi
 
     gerar_iso
+
+    gerar_pacote_local
 
     mensagem "Compilação concluída com sucesso."
     mensagem "ISO gerada em: $CAMINHO_ISO"

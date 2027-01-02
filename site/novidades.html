@@ -41,6 +41,21 @@
         <div class="noticia">
           <div class="noticia-data">2027</div>
           <div class="noticia-corpo">
+            <h3>MailOS Beta v0.3 (compilação 0.15.2027)</h3>
+            <p>O que mudou no sistema:</p>
+            <ul class="lista-simples">
+              <li>Atualização da identificação de versão/compilação para 0.15.2027 (MailOS Beta v0.3).</li>
+              <li>Infraestrutura inicial do <strong>MailOS Gerenciador PAC</strong> (formato próprio <code>.pac</code>, manifesto, validação de metadados/integridade/compatibilidade/dependências e base de assinatura), integrada ao núcleo de forma invisível e inativa nesta etapa (sem download/instalação/atualização automática).</li>
+              <li>Empacotador <code>.pac</code> e automação no GitHub Actions para gerar/publicar no GitHub Releases apenas pacotes alterados (sem republicar inalterados).</li>
+              <li>Fluxo local de build (Ctrl+Shift+B / <code>compilar.sh</code>) passando a gerar/substituir o pacote <code>.pac</code> localmente, sem publicar.</li>
+              <li>Documentação, README, wiki e site sincronizados com a nova compilação.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="noticia">
+          <div class="noticia-data">2027</div>
+          <div class="noticia-corpo">
             <h3>MailOS Beta v0.3 (compilação 0.14.2027)</h3>
             <p>O que mudou no sistema:</p>
             <ul class="lista-simples">
@@ -262,14 +277,14 @@
     <aside class="lateral">
       <div class="caixa">
         <h3>Versão atual</h3>
-        <p><strong>Beta v0.3</strong><br>Compilação 0.14.2027</p>
+        <p><strong>Beta v0.3</strong><br>Compilação 0.15.2027</p>
       </div>
     </aside>
   </div>
 
   <footer class="rodape">
     <div class="container rodape-conteudo">
-      <p>MailOS Beta v0.3 (compilação 0.14.2027)</p>
+      <p>MailOS Beta v0.3 (compilação 0.15.2027)</p>
       <p>Projeto independente em desenvolvimento.</p>
     </div>
   </footer>
